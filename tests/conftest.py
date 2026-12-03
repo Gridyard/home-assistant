@@ -23,6 +23,7 @@ IMAGE = b"synthetic firmware image"
 # Synthetic release; the address never leaves the test.
 RELEASE = FirmwareRelease(
     version="v0.6.0",
+    variant="smartmeter-8mb",
     url="https://example.invalid/image.bin",
     sha256="0" * 64,
     size=len(IMAGE),

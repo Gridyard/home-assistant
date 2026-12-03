@@ -9,6 +9,7 @@
       'model': 'eBZ DD3',
       'profile_count': 86,
       'profile_id': 'sml-ebz-dd3',
+      'variant': 'smartmeter-8mb',
     }),
     'entry': dict({
       'data': dict({
@@ -24,6 +25,7 @@
       'sha256': '0000000000000000000000000000000000000000000000000000000000000000',
       'size': 24,
       'url': 'https://example.invalid/image.bin',
+      'variant': 'smartmeter-8mb',
       'version': 'v0.6.0',
     }),
     'record': dict({
@@ -150,6 +152,7 @@
       'firmware': 'v0.5.0',
       'mode': 'local',
       'uptime_ms': 86400123,
+      'variant': 'smartmeter-8mb',
     }),
   })
 # ---
