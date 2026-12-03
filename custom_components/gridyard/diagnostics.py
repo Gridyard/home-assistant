@@ -35,6 +35,7 @@ async def async_get_config_entry_diagnostics(
         "state": {
             "device_id": _short(state.device_id),
             "firmware": state.firmware,
+            "variant": state.variant,
             "mode": state.mode,
             "uptime_ms": state.uptime_ms,
             "axes": {name: asdict(axis) for name, axis in state.axes.items()},

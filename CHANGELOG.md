@@ -12,5 +12,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Meter profile and meter key in setup and options.
 - Sensors for the values of the meter profile, per tariff and phase; diagnostic sensors for meter state, data
   quality, mode, meter profile and Wi-Fi signal.
-- Firmware update entity with a check of the releases in Gridyard/firmware, which can be switched off.
+- Firmware update entity with a check of the releases in Gridyard/firmware, which can be switched off. It offers
+  only releases for the hardware variant the device reports.
 - Diagnostics download without host, setup code, meter key or readings.
