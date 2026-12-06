@@ -16,10 +16,12 @@ from gridyard import (
     State,
     fetch_release,
 )
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -68,6 +70,9 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
     firmware: GridyardFirmwareCoordinator | None = None
     # Set during a firmware upload; polling pauses and keeps the last state.
     updating = False
+    # Set once the reload for a new profile is scheduled; the reload replaces this
+    # coordinator, so it schedules one reload per profile change.
+    _reload_scheduled = False
 
     def __init__(
         self,
@@ -98,6 +103,8 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
             state = await self.client.state()
         if state.firmware != self.device.firmware:
             self._set_firmware(state.firmware)
+        if state.profile_id != self.device.profile_id:
+            self._reload_for_profile(state.profile_id)
         async_update_issues(
             self.hass, self.device.device_id, self.config_entry.title, state
         )
@@ -112,6 +119,46 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
         )
         if device is not None:
             registry.async_update_device(device.id, sw_version=firmware)
+
+    def _reload_for_profile(self, profile_id: str | None) -> None:
+        """Reload the entry after the profile changed outside the options flow.
+
+        Device model and sensors follow the profile from device-info, which the
+        entry reads on setup. The check waits while the entry sets up or unloads,
+        and while an options flow is open: that flow reloads the entry itself when
+        it changes the profile, and needs the client of this coordinator until then.
+        """
+        entry = self.config_entry
+        if self._reload_scheduled:
+            return
+        if entry.state is not ConfigEntryState.LOADED:
+            return
+        options_flows = self.hass.config_entries.options.async_progress_by_handler(
+            entry.entry_id, include_uninitialized=True
+        )
+        if options_flows:
+            return
+        _LOGGER.info(
+            "Meter profile changed on the device from %s to %s, reloading",
+            self.device.profile_id,
+            profile_id,
+        )
+        self._reload_scheduled = True
+        if profile_id is not None:
+            async_remove_value_sensors(self.hass, entry.entry_id)
+        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
+@callback
+def async_remove_value_sensors(hass: HomeAssistant, entry_id: str) -> None:
+    """Remove the sensors of the old profile; the reload adds the new values.
+
+    Value sensors have no entity category; diagnostic sensors stay.
+    """
+    registry = er.async_get(hass)
+    for entry in er.async_entries_for_config_entry(registry, entry_id):
+        if entry.domain == Platform.SENSOR and entry.entity_category is None:
+            registry.async_remove(entry.entity_id)
 
 
 @contextmanager

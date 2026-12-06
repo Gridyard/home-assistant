@@ -26,9 +26,8 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
-from homeassistant.const import CONF_HOST, Platform
+from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.selector import BooleanSelector
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
@@ -40,7 +39,7 @@ from .const import (
     CONF_UPDATE_CHECK,
     DOMAIN,
 )
-from .coordinator import GridyardConfigEntry
+from .coordinator import GridyardConfigEntry, async_remove_value_sensors
 from .detect import DetectFlowMixin
 from .issues import async_create_no_power_issue
 from .settings import (
@@ -504,7 +503,7 @@ class GridyardOptionsFlow(DetectFlowMixin, OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """Save the options after the device took the settings."""
         if self._profile_id is not None or self._detected_profile is not None:
-            self._remove_sensors()
+            async_remove_value_sensors(self.hass, self.config_entry.entry_id)
         return self._async_save()
 
     def _async_save(self) -> ConfigFlowResult:
@@ -521,16 +520,6 @@ class GridyardOptionsFlow(DetectFlowMixin, OptionsFlowWithReload):
         if device_changed and options == self.config_entry.options:
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
         return self.async_create_entry(data=options)
-
-    def _remove_sensors(self) -> None:
-        """Remove the sensors of the old profile; the reload adds the new values."""
-        registry = er.async_get(self.hass)
-        for entry in er.async_entries_for_config_entry(
-            registry, self.config_entry.entry_id
-        ):
-            # Value sensors have no entity category; diagnostic sensors stay.
-            if entry.domain == Platform.SENSOR and entry.entity_category is None:
-                registry.async_remove(entry.entity_id)
 
 
 def _task_error(task: asyncio.Task[None]) -> str | None:

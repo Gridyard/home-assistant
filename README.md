@@ -105,6 +105,9 @@ Under **Configure** on the integration entry you can:
 Profile and key are stored on the device; changing them restarts it. Detection and removal need firmware that
 supports them; older firmware says so and you can still choose the meter from the list.
 
+If the profile changes elsewhere, for example in the gridyard app, the integration reloads within seconds and its
+sensors follow the new meter. While the options dialog of the device is open, it waits until the dialog closes.
+
 ### Repairs
 
 - **No power reading?** The detected meter sends only its meter readings until it is unlocked with the PIN from your

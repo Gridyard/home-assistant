@@ -18,3 +18,4 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Firmware update entity with a check of the releases in Gridyard/firmware, which can be switched off. It offers
   only releases for the hardware variant the device reports.
 - Diagnostics download without host, setup code, meter key or readings.
+- Reload when the meter profile changes outside the options, for example in the gridyard app.
