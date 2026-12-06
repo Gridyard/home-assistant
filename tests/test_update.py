@@ -53,7 +53,7 @@ async def test_offer(
     hass_ws_client: WebSocketGenerator,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """Test the latest release is offered with its notes."""
+    """Test the latest release for the variant of the device is offered with notes."""
     await setup_integration(hass, mock_config_entry)
 
     state = hass.states.get(FIRMWARE)
@@ -92,8 +92,12 @@ async def test_update_check_off(
 @pytest.mark.usefixtures("mock_gridyard_client")
 @pytest.mark.parametrize(
     "release",
-    [replace(RELEASE, min_api=2), GridyardError("manifest: unexpected response")],
-    ids=["newer-api", "broken-manifest"],
+    [
+        replace(RELEASE, min_api=2),
+        replace(RELEASE, variant="smartmeter-4mb"),
+        GridyardError("manifest: unexpected response"),
+    ],
+    ids=["newer-api", "other-variant", "broken-manifest"],
 )
 async def test_no_offer(
     hass: HomeAssistant,
@@ -101,7 +105,10 @@ async def test_no_offer(
     mock_fetch_release: AsyncMock,
     release: object,
 ) -> None:
-    """Test a release the device cannot take or a broken manifest offers nothing."""
+    """Test a release the device cannot take or a broken manifest offers nothing.
+
+    A release for another variant would not boot on this hardware.
+    """
     if isinstance(release, Exception):
         mock_fetch_release.side_effect = release
     else:
@@ -112,6 +119,50 @@ async def test_no_offer(
     state = hass.states.get(FIRMWARE)
     assert state.state == STATE_OFF
     assert state.attributes[ATTR_LATEST_VERSION] == "v0.5.0"
+
+
+async def test_no_offer_without_variant(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test a device that reports no variant gets no release.
+
+    Firmware that predates variants reports none and takes no image of a variant.
+    """
+    old_state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.state.return_value = replace(old_state, variant=None)
+
+    await setup_integration(hass, mock_config_entry)
+
+    state = hass.states.get(FIRMWARE)
+    assert state.state == STATE_OFF
+    assert state.attributes[ATTR_LATEST_VERSION] == "v0.5.0"
+
+
+async def test_offer_after_usb_flash(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test the offer follows once the device reports a variant, without a reload."""
+    old_state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.state.return_value = replace(
+        old_state, firmware="v0.4.0", variant=None
+    )
+    await setup_integration(hass, mock_config_entry)
+    assert hass.states.get(FIRMWARE).state == STATE_OFF
+
+    mock_gridyard_client.state.return_value = old_state
+    freezer.tick(UPDATE_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    state = hass.states.get(FIRMWARE)
+    assert state.state == STATE_ON
+    assert state.attributes[ATTR_INSTALLED_VERSION] == "v0.5.0"
+    assert state.attributes[ATTR_LATEST_VERSION] == "v0.6.0"
 
 
 @pytest.mark.usefixtures("mock_fetch_image")

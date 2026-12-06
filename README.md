@@ -98,11 +98,12 @@ firmware update check on or off. Profile and key are stored on the device; chang
 ## Firmware updates
 
 The integration reads `manifest.json` of the latest release in
-[Gridyard/firmware](https://github.com/Gridyard/firmware) every 6 hours and offers new firmware as an update. It
-downloads the image, checks its size and SHA-256, sends it to the device and waits until the device confirms the
-new version after a trial boot. If the trial boot fails, the device runs the previous version again and Home
-Assistant says so. GitHub sees the address of your Home Assistant server. Switch the check off in the options of
-the integration; then no request goes to GitHub.
+[Gridyard/firmware](https://github.com/Gridyard/firmware) every 6 hours and offers new firmware as an update if the
+release is built for the hardware variant the device reports. A device that reports no variant gets no offer; it needs
+a newer firmware over USB first. The integration downloads the image, checks its size and SHA-256, sends it to the
+device and waits until the device confirms the new version after a trial boot. If the trial boot fails, the device
+runs the previous version again and Home Assistant says so. GitHub sees the address of your Home Assistant server.
+Switch the check off in the options of the integration; then no request goes to GitHub.
 
 ## Privacy
 

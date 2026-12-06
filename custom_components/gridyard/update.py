@@ -67,13 +67,23 @@ class GridyardUpdate(GridyardEntity, UpdateEntity):
 
     @property
     def _release(self) -> FirmwareRelease | None:
-        """Return the latest release if the device can take it."""
+        """Return the latest release if the device can take it.
+
+        The release must name the variant of the device; a device that reports
+        none gets no release.
+        """
         firmware = self.coordinator.firmware
         if firmware is None or not firmware.last_update_success:
             return None
-        if firmware.data.min_api > API:
+        release = firmware.data
+        # From state, not device-info: a device flashed over USB to firmware with
+        # a variant reports it without a reload of the entry.
+        variant = self.coordinator.data.variant
+        if variant is None or release.variant != variant:
             return None
-        return firmware.data
+        if release.min_api > API:
+            return None
+        return release
 
     @property
     def installed_version(self) -> str:
