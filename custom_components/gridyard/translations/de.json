@@ -49,6 +49,80 @@
         "data_description": {
           "setup_code": "12 Zeichen. Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle."
         }
+      },
+      "meter": {
+        "description": "Wie soll das Gerät deinen Zähler finden?",
+        "menu_options": {
+          "detect": "Zähler automatisch erkennen",
+          "profile": "Zähler aus der Liste wählen"
+        }
+      },
+      "detect_found": {
+        "description": "{model} erkannt. Das Gerät liest ihn ab jetzt aus.",
+        "menu_options": {
+          "finish": "Fertig",
+          "profile": "Stimmt nicht? Zähler selbst wählen"
+        }
+      },
+      "detect_found_reduced": {
+        "description": "{model} erkannt. Dein Zähler sendet nur die Zählerstände. Leistung und Werte je Phase gibt es, wenn der Zähler mit PIN freigeschaltet ist; ein Reparaturhinweis zeigt, wie das geht.",
+        "menu_options": {
+          "finish": "Fertig",
+          "profile": "Stimmt nicht? Zähler selbst wählen"
+        }
+      },
+      "detect_same": {
+        "description": "Dein Zähler passt schon: {model}. Das Gerät liest ihn weiter aus.",
+        "menu_options": {
+          "finish": "Fertig",
+          "profile": "Stimmt nicht? Zähler selbst wählen"
+        }
+      },
+      "detect_meter_key": {
+        "description": "Dein Zähler verschlüsselt seine Daten. Gib den Schlüssel von deinem Messstellenbetreiber ein; danach prüft das Gerät erneut.",
+        "data": {
+          "meter_key": "Zählerschlüssel"
+        },
+        "data_description": {
+          "meter_key": "32 Hexadezimalzeichen. Leerzeichen spielen keine Rolle."
+        }
+      },
+      "detect_choose": {
+        "description": "Welcher ist deiner? Das Modell steht auf dem Typenschild deines Zählers.",
+        "data": {
+          "profile": "Zähler"
+        },
+        "data_description": {
+          "profile": "Das Gerät startet mit diesem Zähler neu, das dauert bis zu einer Minute."
+        }
+      },
+      "detect_failed": {
+        "description": "Das Gerät hat die Erkennung nicht abgeschlossen: Die Werte waren nicht plausibel, die Zeit ist abgelaufen oder der Empfang war gestört.",
+        "menu_options": {
+          "detect": "Erneut versuchen",
+          "profile": "Zähler aus der Liste wählen"
+        }
+      },
+      "detect_cancelled": {
+        "description": "Die Erkennung wurde abgebrochen, weil inzwischen ein Zähler gewählt wurde.",
+        "menu_options": {
+          "detect": "Erneut versuchen",
+          "profile": "Zähler aus der Liste wählen"
+        }
+      },
+      "detect_busy": {
+        "description": "Das Gerät installiert gerade ein Firmware-Update. Versuch es in ein paar Minuten noch einmal.",
+        "menu_options": {
+          "detect": "Erneut versuchen",
+          "profile": "Zähler aus der Liste wählen"
+        }
+      },
+      "detect_offline": {
+        "description": "Das Gerät ist nicht erreichbar. Prüfe, ob es Strom hat und in deinem Netz ist.",
+        "menu_options": {
+          "detect": "Erneut versuchen",
+          "profile": "Zähler aus der Liste wählen"
+        }
       }
     },
     "error": {
@@ -60,7 +134,11 @@
       "invalid_profile": "Wähle ein Profil aus der Liste",
       "invalid_meter_key": "Ein Zählerschlüssel hat 32 Hexadezimalzeichen (0–9, A–F)",
       "profile_unknown": "Das Gerät kennt dieses Profil nicht",
-      "not_applied": "Das Gerät hat das neue Profil nicht innerhalb einer Minute gemeldet"
+      "not_applied": "Das Gerät hat das neue Profil nicht innerhalb einer Minute gemeldet",
+      "no_signal": "Das Gerät empfängt nichts vom Zähler. Prüfe, ob der Lesekopf auf der optischen Schnittstelle sitzt und das Kabel nach unten zeigt, oder wähle deinen Zähler aus der Liste",
+      "unknown_meter": "Das Gerät empfängt ein Signal, kennt dieses Zählermodell aber noch nicht. Wähle deinen Zähler aus der Liste",
+      "detect_unsupported": "Die Firmware des Geräts kann Zähler noch nicht erkennen. Aktualisiere die Firmware oder wähle deinen Zähler aus der Liste",
+      "wrong_meter_key": "Auch mit diesem Schlüssel lässt sich der Zähler nicht lesen. Prüfe den Schlüssel"
     },
     "abort": {
       "already_configured": "Das Gerät ist bereits eingerichtet",
@@ -70,12 +148,21 @@
       "invalid_discovery_info": "Das Gerät hat sich ohne Kennung gemeldet"
     },
     "progress": {
-      "send_settings": "Das Gerät startet mit den neuen Einstellungen neu. Das dauert bis zu einer Minute."
+      "send_settings": "Das Gerät startet mit den neuen Einstellungen neu. Das dauert bis zu einer Minute.",
+      "detect_meter": "Das Gerät erkennt deinen Zähler. Das dauert meist unter einer Minute, höchstens 3 Minuten. So lange kommen keine Messwerte."
     }
   },
   "options": {
     "step": {
       "init": {
+        "description": "Das Gerät liest einen Zähler aus. Erkennen, Ändern oder Entfernen startet das Gerät neu.",
+        "menu_options": {
+          "detect": "Zähler automatisch erkennen",
+          "settings": "Zähler wählen und Einstellungen",
+          "remove": "Zähler entfernen"
+        }
+      },
+      "settings": {
         "description": "Profil und Schlüssel liegen auf dem Gerät. Eine Änderung startet es neu.",
         "data": {
           "profile": "Zählerprofil",
@@ -87,10 +174,82 @@
           "meter_key": "Leer lassen, um den Schlüssel auf dem Gerät zu behalten.",
           "update_check": "Home Assistant bietet neue Firmware für das Gerät an."
         }
+      },
+      "remove": {
+        "description": "Zähler vom Gerät entfernen? Das Gerät startet neu und liest ihn nicht mehr aus. Die Zählersensoren sind nicht verfügbar, bis du wieder einen Zähler wählst. Der Zählerschlüssel bleibt auf dem Gerät."
+      },
+      "detect_found": {
+        "description": "{model} erkannt. Das Gerät liest ihn ab jetzt aus.",
+        "menu_options": {
+          "save": "Fertig",
+          "settings": "Stimmt nicht? Zähler selbst wählen"
+        }
+      },
+      "detect_found_reduced": {
+        "description": "{model} erkannt. Dein Zähler sendet nur die Zählerstände. Leistung und Werte je Phase gibt es, wenn der Zähler mit PIN freigeschaltet ist; ein Reparaturhinweis zeigt, wie das geht.",
+        "menu_options": {
+          "save": "Fertig",
+          "settings": "Stimmt nicht? Zähler selbst wählen"
+        }
+      },
+      "detect_same": {
+        "description": "Dein Zähler passt schon: {model}. Das Gerät liest ihn weiter aus.",
+        "menu_options": {
+          "save": "Fertig",
+          "settings": "Stimmt nicht? Zähler selbst wählen"
+        }
+      },
+      "detect_meter_key": {
+        "description": "Dein Zähler verschlüsselt seine Daten. Gib den Schlüssel von deinem Messstellenbetreiber ein; danach prüft das Gerät erneut.",
+        "data": {
+          "meter_key": "Zählerschlüssel"
+        },
+        "data_description": {
+          "meter_key": "32 Hexadezimalzeichen. Leerzeichen spielen keine Rolle."
+        }
+      },
+      "detect_choose": {
+        "description": "Welcher ist deiner? Das Modell steht auf dem Typenschild deines Zählers.",
+        "data": {
+          "profile": "Zähler"
+        },
+        "data_description": {
+          "profile": "Das Gerät startet mit diesem Zähler neu, das dauert bis zu einer Minute."
+        }
+      },
+      "detect_failed": {
+        "description": "Das Gerät hat die Erkennung nicht abgeschlossen: Die Werte waren nicht plausibel, die Zeit ist abgelaufen oder der Empfang war gestört.",
+        "menu_options": {
+          "detect": "Erneut versuchen",
+          "settings": "Zähler aus der Liste wählen"
+        }
+      },
+      "detect_cancelled": {
+        "description": "Die Erkennung wurde abgebrochen, weil inzwischen ein Zähler gewählt wurde.",
+        "menu_options": {
+          "detect": "Erneut versuchen",
+          "settings": "Zähler aus der Liste wählen"
+        }
+      },
+      "detect_busy": {
+        "description": "Das Gerät installiert gerade ein Firmware-Update. Versuch es in ein paar Minuten noch einmal.",
+        "menu_options": {
+          "detect": "Erneut versuchen",
+          "settings": "Zähler aus der Liste wählen"
+        }
+      },
+      "detect_offline": {
+        "description": "Das Gerät ist nicht erreichbar. Prüfe, ob es Strom hat und in deinem Netz ist.",
+        "menu_options": {
+          "detect": "Erneut versuchen",
+          "settings": "Zähler aus der Liste wählen"
+        }
       }
     },
     "progress": {
-      "send_settings": "Das Gerät startet mit den neuen Einstellungen neu. Das dauert bis zu einer Minute."
+      "send_settings": "Das Gerät startet mit den neuen Einstellungen neu. Das dauert bis zu einer Minute.",
+      "detect_meter": "Das Gerät erkennt deinen Zähler. Das dauert meist unter einer Minute, höchstens 3 Minuten. So lange kommen keine Messwerte.",
+      "remove_meter": "Das Gerät startet ohne Zähler neu. Das dauert bis zu einer Minute."
     },
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen",
@@ -98,10 +257,15 @@
       "invalid_profile": "Wähle ein Profil aus der Liste",
       "invalid_meter_key": "Ein Zählerschlüssel hat 32 Hexadezimalzeichen (0–9, A–F)",
       "profile_unknown": "Das Gerät kennt dieses Profil nicht",
-      "not_applied": "Das Gerät hat das neue Profil nicht innerhalb einer Minute gemeldet"
+      "not_applied": "Das Gerät hat das neue Profil nicht innerhalb einer Minute gemeldet",
+      "no_signal": "Das Gerät empfängt nichts vom Zähler. Prüfe, ob der Lesekopf auf der optischen Schnittstelle sitzt und das Kabel nach unten zeigt, oder wähle deinen Zähler aus der Liste",
+      "unknown_meter": "Das Gerät empfängt ein Signal, kennt dieses Zählermodell aber noch nicht. Wähle deinen Zähler aus der Liste",
+      "detect_unsupported": "Die Firmware des Geräts kann Zähler noch nicht erkennen. Aktualisiere die Firmware oder wähle deinen Zähler aus der Liste",
+      "wrong_meter_key": "Auch mit diesem Schlüssel lässt sich der Zähler nicht lesen. Prüfe den Schlüssel"
     },
     "abort": {
-      "cannot_connect": "Verbindung fehlgeschlagen"
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "remove_unsupported": "Die Firmware des Geräts kann den Zähler noch nicht entfernen. Installiere die neueste Firmware über das Firmware-Update des Geräts und versuch es dann noch einmal."
     }
   },
   "entity": {
@@ -403,6 +567,16 @@
     },
     "update_failed": {
       "message": "Das Firmware-Update wurde nicht abgeschlossen; versuch es später noch einmal. Das Gerät behält seine laufende Firmware: {error}"
+    }
+  },
+  "issues": {
+    "no_power": {
+      "title": "Keine Leistung von {name}?",
+      "description": "Dein Zähler sendet nur die Zählerstände, obwohl dieses Modell auch die Leistung liefern kann. Viele Zähler senden sie erst nach Eingabe einer PIN.\n\n1. Fordere die PIN bei deinem Messstellenbetreiber an.\n2. Gib sie mit einer Taschenlampe am Zähler ein.\n3. Schalte danach im Menü des Zählers die PIN-Abfrage aus, damit die Leistung sichtbar bleibt.\n\nHast du die PIN schon eingegeben, stell im Menü des Zählers „InF“ auf „On“. Die Zählerstände kommen so lange weiter. Dieser Hinweis verschwindet, sobald Leistung ankommt."
+    },
+    "new_meter": {
+      "title": "Neuer Zähler an {name}?",
+      "description": "{name} empfängt ein Signal, hat aber seit 30 Minuten keine gültigen Werte gelesen, oder der Zähler meldet eine andere Zählernummer. Wurde dein Zähler getauscht, lass das Gerät den neuen erkennen:\n\n1. Öffne **Einstellungen** > **Geräte & Dienste** > **gridyard**.\n2. Wähle bei {name} **Konfigurieren**.\n3. Wähle **Zähler automatisch erkennen**.\n\nIst der Lesekopf abgefallen, setz ihn wieder auf den Zähler. Dieser Hinweis verschwindet, sobald das Gerät wieder gültige Werte liest."
     }
   }
 }

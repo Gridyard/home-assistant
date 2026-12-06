@@ -38,7 +38,10 @@ async def async_get_config_entry_diagnostics(
             "variant": state.variant,
             "mode": state.mode,
             "uptime_ms": state.uptime_ms,
+            "profile_id": state.profile_id,
             "axes": {name: asdict(axis) for name, axis in state.axes.items()},
+            "detect": None if state.detect is None else asdict(state.detect),
+            "meter_hint": state.meter_hint,
             "diag": state.diag,
         },
         "record": None

@@ -14,3 +14,5 @@ CONF_UPDATE_CHECK: Final = "update_check"
 FIRMWARE_CHECK_INTERVAL: Final = timedelta(hours=6)
 # Development only: a test instance reads the manifest from this address instead.
 MANIFEST_URL_ENV: Final = "GRIDYARD_MANIFEST_URL"
+# Help page of the gridyard shop, also linked by the app for the PIN of the meter.
+HELP_URL: Final = "https://gridyard.de/pages/hilfe"

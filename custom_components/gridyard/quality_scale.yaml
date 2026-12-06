@@ -71,7 +71,11 @@ rules:
   exception-translations: todo
   icon-translations: todo
   reconfiguration-flow: todo
-  repair-issues: todo
+  repair-issues:
+    status: done
+    comment: |
+      Two issues, both with steps for the user: a meter that sends no power until it is unlocked with its PIN, and
+      a suspected new meter, which the user lets the device detect in the options.
   stale-devices: todo
 
   # Platinum

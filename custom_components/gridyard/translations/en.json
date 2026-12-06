@@ -49,6 +49,80 @@
         "data_description": {
           "setup_code": "12 characters. Case, spaces and hyphens do not matter."
         }
+      },
+      "meter": {
+        "description": "How should the device find your meter?",
+        "menu_options": {
+          "detect": "Detect meter automatically",
+          "profile": "Choose meter from the list"
+        }
+      },
+      "detect_found": {
+        "description": "{model} detected. The device reads it from now on.",
+        "menu_options": {
+          "finish": "Done",
+          "profile": "Not right? Choose meter yourself"
+        }
+      },
+      "detect_found_reduced": {
+        "description": "{model} detected. Your meter sends only its meter readings. Power and values per phase follow once the meter is unlocked with its PIN; a repair notice shows how.",
+        "menu_options": {
+          "finish": "Done",
+          "profile": "Not right? Choose meter yourself"
+        }
+      },
+      "detect_same": {
+        "description": "Your meter already fits: {model}. The device keeps reading it.",
+        "menu_options": {
+          "finish": "Done",
+          "profile": "Not right? Choose meter yourself"
+        }
+      },
+      "detect_meter_key": {
+        "description": "Your meter encrypts its data. Enter the key you got from your metering point operator; the device then checks again.",
+        "data": {
+          "meter_key": "Meter key"
+        },
+        "data_description": {
+          "meter_key": "32 hexadecimal characters. Spaces do not matter."
+        }
+      },
+      "detect_choose": {
+        "description": "Which one is yours? The model is on the type plate of your meter.",
+        "data": {
+          "profile": "Meter"
+        },
+        "data_description": {
+          "profile": "The device restarts with this meter; this takes up to a minute."
+        }
+      },
+      "detect_failed": {
+        "description": "The device did not finish the detection: the values were not plausible, the time ran out or the reception was disturbed.",
+        "menu_options": {
+          "detect": "Try again",
+          "profile": "Choose meter from the list"
+        }
+      },
+      "detect_cancelled": {
+        "description": "The detection stopped because a meter was chosen meanwhile.",
+        "menu_options": {
+          "detect": "Try again",
+          "profile": "Choose meter from the list"
+        }
+      },
+      "detect_busy": {
+        "description": "The device is busy with a firmware update. Try again in a few minutes.",
+        "menu_options": {
+          "detect": "Try again",
+          "profile": "Choose meter from the list"
+        }
+      },
+      "detect_offline": {
+        "description": "The device cannot be reached. Check that it is powered and in your network.",
+        "menu_options": {
+          "detect": "Try again",
+          "profile": "Choose meter from the list"
+        }
       }
     },
     "error": {
@@ -60,7 +134,11 @@
       "invalid_profile": "Choose a profile from the list",
       "invalid_meter_key": "A meter key has 32 hexadecimal characters (0-9, A-F)",
       "profile_unknown": "The device does not know this profile",
-      "not_applied": "The device did not report the new profile within a minute"
+      "not_applied": "The device did not report the new profile within a minute",
+      "no_signal": "The device receives nothing from the meter. Check that the reading head sits on the optical interface with the cable pointing down, or choose your meter from the list",
+      "unknown_meter": "The device receives a signal, but does not know this meter model yet. Choose your meter from the list",
+      "detect_unsupported": "The firmware of the device cannot detect meters yet. Update the firmware, or choose your meter from the list",
+      "wrong_meter_key": "The meter still cannot be read with this key. Check the key"
     },
     "abort": {
       "already_configured": "Device is already configured",
@@ -70,12 +148,21 @@
       "invalid_discovery_info": "The device announced itself without an ID"
     },
     "progress": {
-      "send_settings": "The device restarts with the new settings. This takes up to a minute."
+      "send_settings": "The device restarts with the new settings. This takes up to a minute.",
+      "detect_meter": "The device detects your meter. This usually takes less than a minute, at most 3 minutes. Meanwhile no readings arrive."
     }
   },
   "options": {
     "step": {
       "init": {
+        "description": "The device reads one meter. Detecting, changing or removing it restarts the device.",
+        "menu_options": {
+          "detect": "Detect meter automatically",
+          "settings": "Choose meter and settings",
+          "remove": "Remove meter"
+        }
+      },
+      "settings": {
         "description": "Profile and key are stored on the device. Changing them restarts it.",
         "data": {
           "profile": "Meter profile",
@@ -87,10 +174,82 @@
           "meter_key": "Leave empty to keep the key on the device.",
           "update_check": "Home Assistant offers new firmware for the device."
         }
+      },
+      "remove": {
+        "description": "Remove the meter from the device? The device restarts and stops reading it. The meter sensors become unavailable until you choose a meter again. The meter key stays on the device."
+      },
+      "detect_found": {
+        "description": "{model} detected. The device reads it from now on.",
+        "menu_options": {
+          "save": "Done",
+          "settings": "Not right? Choose meter yourself"
+        }
+      },
+      "detect_found_reduced": {
+        "description": "{model} detected. Your meter sends only its meter readings. Power and values per phase follow once the meter is unlocked with its PIN; a repair notice shows how.",
+        "menu_options": {
+          "save": "Done",
+          "settings": "Not right? Choose meter yourself"
+        }
+      },
+      "detect_same": {
+        "description": "Your meter already fits: {model}. The device keeps reading it.",
+        "menu_options": {
+          "save": "Done",
+          "settings": "Not right? Choose meter yourself"
+        }
+      },
+      "detect_meter_key": {
+        "description": "Your meter encrypts its data. Enter the key you got from your metering point operator; the device then checks again.",
+        "data": {
+          "meter_key": "Meter key"
+        },
+        "data_description": {
+          "meter_key": "32 hexadecimal characters. Spaces do not matter."
+        }
+      },
+      "detect_choose": {
+        "description": "Which one is yours? The model is on the type plate of your meter.",
+        "data": {
+          "profile": "Meter"
+        },
+        "data_description": {
+          "profile": "The device restarts with this meter; this takes up to a minute."
+        }
+      },
+      "detect_failed": {
+        "description": "The device did not finish the detection: the values were not plausible, the time ran out or the reception was disturbed.",
+        "menu_options": {
+          "detect": "Try again",
+          "settings": "Choose meter from the list"
+        }
+      },
+      "detect_cancelled": {
+        "description": "The detection stopped because a meter was chosen meanwhile.",
+        "menu_options": {
+          "detect": "Try again",
+          "settings": "Choose meter from the list"
+        }
+      },
+      "detect_busy": {
+        "description": "The device is busy with a firmware update. Try again in a few minutes.",
+        "menu_options": {
+          "detect": "Try again",
+          "settings": "Choose meter from the list"
+        }
+      },
+      "detect_offline": {
+        "description": "The device cannot be reached. Check that it is powered and in your network.",
+        "menu_options": {
+          "detect": "Try again",
+          "settings": "Choose meter from the list"
+        }
       }
     },
     "progress": {
-      "send_settings": "The device restarts with the new settings. This takes up to a minute."
+      "send_settings": "The device restarts with the new settings. This takes up to a minute.",
+      "detect_meter": "The device detects your meter. This usually takes less than a minute, at most 3 minutes. Meanwhile no readings arrive.",
+      "remove_meter": "The device restarts without meter. This takes up to a minute."
     },
     "error": {
       "cannot_connect": "Failed to connect",
@@ -98,10 +257,15 @@
       "invalid_profile": "Choose a profile from the list",
       "invalid_meter_key": "A meter key has 32 hexadecimal characters (0-9, A-F)",
       "profile_unknown": "The device does not know this profile",
-      "not_applied": "The device did not report the new profile within a minute"
+      "not_applied": "The device did not report the new profile within a minute",
+      "no_signal": "The device receives nothing from the meter. Check that the reading head sits on the optical interface with the cable pointing down, or choose your meter from the list",
+      "unknown_meter": "The device receives a signal, but does not know this meter model yet. Choose your meter from the list",
+      "detect_unsupported": "The firmware of the device cannot detect meters yet. Update the firmware, or choose your meter from the list",
+      "wrong_meter_key": "The meter still cannot be read with this key. Check the key"
     },
     "abort": {
-      "cannot_connect": "Failed to connect"
+      "cannot_connect": "Failed to connect",
+      "remove_unsupported": "The firmware of the device cannot remove the meter yet. Install the newest firmware with the firmware update of the device, then try again."
     }
   },
   "entity": {
@@ -403,6 +567,16 @@
     },
     "update_failed": {
       "message": "The firmware update did not complete; try again later. The device keeps the firmware it runs: {error}"
+    }
+  },
+  "issues": {
+    "no_power": {
+      "title": "No power reading from {name}?",
+      "description": "Your meter sends only its meter readings, although this model can send its current power. Many meters only send it after you enter a PIN.\n\n1. Request the PIN from your metering point operator.\n2. Enter it at the meter with a torch.\n3. Then turn off the PIN prompt in the meter's menu so the power stays visible.\n\nIf you already entered the PIN, set \"InF\" to \"On\" in the meter's menu. The meter readings keep arriving meanwhile. This notice disappears once power arrives."
+    },
+    "new_meter": {
+      "title": "New meter at {name}?",
+      "description": "{name} receives a signal, but has read no valid values for 30 minutes, or the meter reports another meter number. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nIf the reading head came off, put it back on the meter. This notice disappears once the device reads valid values again."
     }
   }
 }

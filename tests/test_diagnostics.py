@@ -58,6 +58,9 @@ async def test_diagnostics_after_meter_key(
     await setup_integration(hass, mock_config_entry)
     result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
     await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "settings"}
+    )
+    await hass.config_entries.options.async_configure(
         result["flow_id"],
         {CONF_PROFILE: "sml-ebz-dd3", CONF_METER_KEY: key, CONF_UPDATE_CHECK: True},
     )
