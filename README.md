@@ -42,8 +42,9 @@ gridyard account, and Home Assistant reads the same values locally.
    **Add**. If it does not appear, add the integration *gridyard* and enter the IP address or host name of the
    device.
 2. Enter the 12-character setup code from the label of the device.
-3. If the device has no meter profile yet, choose your meter. Encrypted meters also need the 32-character meter key
-   from your grid operator. The device restarts and Home Assistant waits up to a minute for the new profile.
+3. If the device has no meter profile yet, let the device detect your meter, or choose it from the list. Detection
+   usually takes less than a minute, at most 3 minutes. Encrypted meters also need the 32-character meter key from
+   your metering point operator. The device restarts with the profile; Home Assistant waits up to a minute for it.
 
 ## What you get
 
@@ -92,8 +93,25 @@ instead of reporting a wrong value:
 
 ### Options
 
-Under **Configure** on the integration entry you can change the meter profile, set a new meter key and switch the
-firmware update check on or off. Profile and key are stored on the device; changing them restarts it.
+Under **Configure** on the integration entry you can:
+
+- **Detect meter automatically**, for example after your meter was replaced. Meanwhile the device sends no readings.
+  If the meter it finds is the one it already reads, nothing changes.
+- **Choose meter and settings:** change the meter profile, set a new meter key and switch the firmware update check
+  on or off.
+- **Remove meter:** the device restarts without profile and stops reading the meter; the meter sensors stay
+  unavailable until you choose a meter again. The meter key stays on the device.
+
+Profile and key are stored on the device; changing them restarts it. Detection and removal need firmware that
+supports them; older firmware says so and you can still choose the meter from the list.
+
+### Repairs
+
+- **No power reading?** The detected meter sends only its meter readings until it is unlocked with the PIN from your
+  metering point operator. The notice explains the steps and disappears once power arrives or the profile changes.
+- **New meter?** The device has read no valid values for 30 minutes although a signal arrives, or the meter reports
+  another meter number. Let the device detect the new meter in the options. The notice disappears once the device
+  reads valid values again.
 
 ## Firmware updates
 

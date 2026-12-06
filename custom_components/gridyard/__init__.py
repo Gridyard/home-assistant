@@ -12,6 +12,7 @@ from .coordinator import (
     GridyardCoordinator,
     GridyardFirmwareCoordinator,
 )
+from .issues import async_delete_issues
 
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.UPDATE]
 
@@ -43,3 +44,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GridyardConfigEntry) -> 
 async def async_unload_entry(hass: HomeAssistant, entry: GridyardConfigEntry) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: GridyardConfigEntry) -> None:
+    """Delete the repair issues of the device; the unique ID is its device ID."""
+    async_delete_issues(hass, str(entry.unique_id))

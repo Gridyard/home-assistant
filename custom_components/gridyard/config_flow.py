@@ -14,7 +14,9 @@ from gridyard import (
     ApiUnsupported,
     CannotConnect,
     Catalog,
+    DetectStatus,
     DeviceInfo,
+    FirmwareTooOld,
     GridyardClient,
     GridyardError,
     InvalidAuth,
@@ -39,6 +41,8 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import GridyardConfigEntry
+from .detect import DetectFlowMixin
+from .issues import async_create_no_power_issue
 from .settings import (
     METER_KEY_SELECTOR,
     meter_key_valid,
@@ -77,14 +81,17 @@ def device_title(device_id: str) -> str:
     return f"SM-{device_id[-6:].upper()}"
 
 
-class GridyardConfigFlow(ConfigFlow, domain=DOMAIN):
+class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
     """Handle a config flow for gridyard.
 
-    Steps: host, setup code, and for a device without profile the profile, the meter
-    key of an encrypted meter, and the restart of the device with both.
+    Steps: host, setup code, and for a device without profile the meter: detected
+    by the device, or the profile from the list, the meter key of an encrypted
+    meter, and the restart of the device with both.
     """
 
     VERSION = 1
+    FINISH_STEP = "finish"
+    LIST_STEP = "profile"
 
     def __init__(self) -> None:
         """Initialize the flow."""
@@ -95,6 +102,7 @@ class GridyardConfigFlow(ConfigFlow, domain=DOMAIN):
         self._meter_key: str | None = None
         self._send_task: asyncio.Task[None] | None = None
         self._send_error: str | None = None
+        self._no_power_status: DetectStatus | None = None
 
     @staticmethod
     @callback
@@ -155,7 +163,7 @@ class GridyardConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured()
                 if info.profile_id is not None:
                     return self._async_create_entry()
-                return await self.async_step_profile()
+                return await self.async_step_meter()
         return self.async_show_form(
             step_id="setup_code",
             data_schema=STEP_SETUP_CODE_DATA_SCHEMA,
@@ -216,6 +224,18 @@ class GridyardConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.exception("Unexpected exception")
             return None, {"base": "unknown"}
 
+    async def async_step_meter(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer the detection first and the profile list second."""
+        return self.async_show_menu(step_id="meter", menu_options=["detect", "profile"])
+
+    async def _async_step_list(self) -> ConfigFlowResult:
+        return await self.async_step_profile()
+
+    def _detect_device(self) -> tuple[str, str]:
+        return str(self.unique_id), device_title(str(self.unique_id))
+
     async def async_step_profile(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -268,13 +288,7 @@ class GridyardConfigFlow(ConfigFlow, domain=DOMAIN):
                 progress_task=self._send_task,
             )
         task, self._send_task = self._send_task, None
-        try:
-            task.result()
-        except GridyardError as err:
-            self._send_error = settings_error(err)
-        except Exception:
-            _LOGGER.exception("Unexpected exception")
-            self._send_error = "unknown"
+        self._send_error = _task_error(task)
         if self._send_error is None:
             return self.async_show_progress_done(next_step_id="finish")
         if self._send_error == "invalid_meter_key":
@@ -284,8 +298,23 @@ class GridyardConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_finish(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Create the entry after the device took the settings."""
+        """Create the entry after the device took the settings.
+
+        The issue about a meter without power waits for the entry: without one,
+        nothing would ever delete it. A profile chosen from the list replaces the
+        detected one, so the issue does not apply then.
+        """
+        status = self._no_power_status
+        if status is not None and self._profile_id is None:
+            device_id, name = self._detect_device()
+            async_create_no_power_issue(
+                self.hass, device_id, name, str(status.profile_id)
+            )
         return self._async_create_entry()
+
+    def _raise_no_power_issue(self, status: DetectStatus) -> None:
+        """Keep the issue until the entry is created in finish."""
+        self._no_power_status = status
 
     def _async_create_entry(self) -> ConfigFlowResult:
         return self.async_create_entry(
@@ -322,17 +351,22 @@ class GridyardConfigFlow(ConfigFlow, domain=DOMAIN):
             session.detach()
 
 
-class GridyardOptionsFlow(OptionsFlowWithReload):
-    """Change profile and key on the device, and switch the update check.
+class GridyardOptionsFlow(DetectFlowMixin, OptionsFlowWithReload):
+    """Detect, choose or remove the meter of the device, and switch the update check.
 
-    The entry reloads afterwards, so device model and sensors follow the profile.
+    The entry reloads after a change on the device, so device model and sensors
+    follow the profile.
     """
+
+    FINISH_STEP = "save"
+    LIST_STEP = "settings"
 
     def __init__(self) -> None:
         """Initialize the flow."""
-        self._catalog: Catalog | None = None
+        self._catalog = Catalog(catalog="", profiles=())
         self._profile_id: str | None = None
         self._meter_key: str | None = None
+        self._removed = False
         self._update_check = True
         self._send_task: asyncio.Task[None] | None = None
         self._send_error: str | None = None
@@ -340,14 +374,24 @@ class GridyardOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show profile, key and update check."""
+        """Offer detection, the settings with the profile list, and removal."""
         coordinator = self.config_entry.runtime_data
-        if self._catalog is None:
-            try:
-                self._catalog = await coordinator.client.profiles()
-            except GridyardError:
-                return self.async_abort(reason="cannot_connect")
-        current_profile = coordinator.device.profile_id
+        try:
+            self._catalog = await coordinator.client.profiles()
+        except GridyardError:
+            return self.async_abort(reason="cannot_connect")
+        self._update_check = self.config_entry.options.get(CONF_UPDATE_CHECK, True)
+        menu_options = ["detect", "settings"]
+        if coordinator.data.profile_id is not None:
+            menu_options.append("remove")
+        return self.async_show_menu(step_id="init", menu_options=menu_options)
+
+    async def async_step_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show profile, key and update check."""
+        device_profile = self.config_entry.runtime_data.device.profile_id
+        current_profile = self._detected_profile or device_profile
         error, self._send_error = self._send_error, None
         errors = {} if error is None else {"base": error}
         if user_input is not None:
@@ -373,13 +417,24 @@ class GridyardOptionsFlow(OptionsFlowWithReload):
         )
         suggested = {
             CONF_PROFILE: current_profile,
-            CONF_UPDATE_CHECK: self.config_entry.options.get(CONF_UPDATE_CHECK, True),
+            CONF_UPDATE_CHECK: self._update_check,
         }
         return self.async_show_form(
-            step_id="init",
+            step_id="settings",
             data_schema=self.add_suggested_values_to_schema(schema, suggested),
             errors=errors,
         )
+
+    async def _async_step_list(self) -> ConfigFlowResult:
+        return await self.async_step_settings()
+
+    def _detect_device(self) -> tuple[str, str]:
+        return str(self.config_entry.unique_id), self.config_entry.title
+
+    @asynccontextmanager
+    async def _client(self) -> AsyncIterator[GridyardClient]:
+        """Yield the client of the entry, which the coordinator uses as well."""
+        yield self.config_entry.runtime_data.client
 
     async def async_step_send(
         self, user_input: dict[str, Any] | None = None
@@ -398,27 +453,74 @@ class GridyardOptionsFlow(OptionsFlowWithReload):
                 progress_task=self._send_task,
             )
         task, self._send_task = self._send_task, None
-        try:
-            task.result()
-        except GridyardError as err:
-            self._send_error = settings_error(err)
-        except Exception:
-            _LOGGER.exception("Unexpected exception")
-            self._send_error = "unknown"
+        self._send_error = _task_error(task)
         if self._send_error is not None:
-            return self.async_show_progress_done(next_step_id="init")
+            return self.async_show_progress_done(next_step_id="settings")
         return self.async_show_progress_done(next_step_id="save")
+
+    async def async_step_remove(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask before removing the meter from the device."""
+        error, self._send_error = self._send_error, None
+        if user_input is not None:
+            return await self.async_step_removing()
+        return self.async_show_form(
+            step_id="remove", errors={} if error is None else {"base": error}
+        )
+
+    async def async_step_removing(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Remove the profile; the device restarts without it."""
+        if self._send_task is None:
+            client = self.config_entry.runtime_data.client
+            self._send_task = self.hass.async_create_task(
+                client.remove_profile(), eager_start=False
+            )
+        if not self._send_task.done():
+            return self.async_show_progress(
+                step_id="removing",
+                progress_action="remove_meter",
+                progress_task=self._send_task,
+            )
+        task, self._send_task = self._send_task, None
+        self._send_error = _task_error(task)
+        if self._send_error == "firmware_too_old":
+            return self.async_show_progress_done(next_step_id="remove_unsupported")
+        if self._send_error is not None:
+            return self.async_show_progress_done(next_step_id="remove")
+        self._removed = True
+        return self.async_show_progress_done(next_step_id="save")
+
+    async def async_step_remove_unsupported(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """End the flow: the firmware cannot remove the meter."""
+        return self.async_abort(reason="remove_unsupported")
 
     async def async_step_save(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Save the options after the device took the settings."""
-        if self._profile_id is not None:
+        if self._profile_id is not None or self._detected_profile is not None:
             self._remove_sensors()
         return self._async_save()
 
     def _async_save(self) -> ConfigFlowResult:
-        return self.async_create_entry(data={CONF_UPDATE_CHECK: self._update_check})
+        """Save the options; reload the entry after any change on the device.
+
+        OptionsFlowWithReload reloads only when the options change, and a change on
+        the device leaves them as they are.
+        """
+        options = {CONF_UPDATE_CHECK: self._update_check}
+        device_changed = self._removed or any(
+            change is not None
+            for change in (self._profile_id, self._meter_key, self._detected_profile)
+        )
+        if device_changed and options == self.config_entry.options:
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+        return self.async_create_entry(data=options)
 
     def _remove_sensors(self) -> None:
         """Remove the sensors of the old profile; the reload adds the new values."""
@@ -429,3 +531,17 @@ class GridyardOptionsFlow(OptionsFlowWithReload):
             # Value sensors have no entity category; diagnostic sensors stay.
             if entry.domain == Platform.SENSOR and entry.entity_category is None:
                 registry.async_remove(entry.entity_id)
+
+
+def _task_error(task: asyncio.Task[None]) -> str | None:
+    """Return the error key of a finished sending task, None after success."""
+    try:
+        task.result()
+    except FirmwareTooOld:
+        return "firmware_too_old"
+    except GridyardError as err:
+        return settings_error(err)
+    except Exception:
+        _LOGGER.exception("Unexpected exception")
+        return "unknown"
+    return None

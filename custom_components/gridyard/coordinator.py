@@ -24,6 +24,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN, FIRMWARE_CHECK_INTERVAL, MANIFEST_URL_ENV, UPDATE_INTERVAL
+from .issues import async_update_issues
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,6 +98,9 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
             state = await self.client.state()
         if state.firmware != self.device.firmware:
             self._set_firmware(state.firmware)
+        async_update_issues(
+            self.hass, self.device.device_id, self.config_entry.title, state
+        )
         return state
 
     def _set_firmware(self, firmware: str) -> None:

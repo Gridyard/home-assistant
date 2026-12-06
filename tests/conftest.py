@@ -2,10 +2,20 @@
 
 from collections.abc import Generator
 from dataclasses import replace
+from typing import Any
 from unittest.mock import AsyncMock, PropertyMock, patch
 
 import pytest
-from gridyard import Catalog, DeviceInfo, FirmwareRelease, Profile, State
+from gridyard import (
+    Catalog,
+    DetectPhase,
+    DetectResult,
+    DetectStatus,
+    DeviceInfo,
+    FirmwareRelease,
+    Profile,
+    State,
+)
 from homeassistant.const import CONF_HOST
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -41,6 +51,19 @@ CATALOG = Catalog(
 )
 
 
+def detect_result(result: DetectResult | None, **changes: Any) -> DetectStatus:
+    """Return a detection with result, None while it runs; changes set the rest."""
+    fields: dict[str, Any] = {
+        "phase": DetectPhase.DONE,
+        "signal": True,
+        "result": result,
+        "profile_id": None,
+        "reduced": False,
+        "candidates": (),
+    }
+    return DetectStatus(**{**fields, **changes})
+
+
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Load integrations from custom_components in every test."""
@@ -56,15 +79,21 @@ def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
     return snapshot.use_extension(HomeAssistantSnapshotExtension)
 
 
-@pytest.fixture
-def mock_config_entry() -> MockConfigEntry:
-    """Return a gridyard config entry."""
+def make_config_entry(options: dict[str, Any] | None = None) -> MockConfigEntry:
+    """Return a gridyard config entry with options."""
     return MockConfigEntry(
         domain=DOMAIN,
         title="SM-6789AB",
         unique_id=DEVICE_ID,
         data={CONF_HOST: HOST, CONF_SETUP_CODE: SETUP_CODE},
+        options=options or {},
     )
+
+
+@pytest.fixture
+def mock_config_entry() -> MockConfigEntry:
+    """Return a gridyard config entry."""
+    return make_config_entry()
 
 
 @pytest.fixture
@@ -94,9 +123,8 @@ def device_without_profile(mock_gridyard_client: AsyncMock) -> AsyncMock:
     mock_gridyard_client.device_info.return_value = replace(
         info, profile_id=None, model=None
     )
-    mock_gridyard_client.state.return_value = State.from_json(
-        load_json_object_fixture("state-without-record.json")
-    )
+    state = State.from_json(load_json_object_fixture("state-without-record.json"))
+    mock_gridyard_client.state.return_value = replace(state, profile_id=None)
     return mock_gridyard_client
 
 

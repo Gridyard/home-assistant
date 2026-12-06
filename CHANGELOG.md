@@ -10,6 +10,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Setup by host and setup code; Home Assistant checks the code over an encrypted session.
 - Discovery over mDNS (zeroconf), and a new request for the setup code when the device rejects the stored one.
 - Meter profile and meter key in setup and options.
+- Meter detection by the device in setup and options, with the key of an encrypted meter and the choice between
+  similar meters; removal of the meter in the options.
+- Repair issues for a meter that sends no power until it is unlocked with its PIN, and for a suspected new meter.
 - Sensors for the values of the meter profile, per tariff and phase; diagnostic sensors for meter state, data
   quality, mode, meter profile and Wi-Fi signal.
 - Firmware update entity with a check of the releases in Gridyard/firmware, which can be switched off. It offers
