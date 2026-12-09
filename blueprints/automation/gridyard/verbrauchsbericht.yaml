@@ -1,0 +1,218 @@
+blueprint:
+  name: gridyard usage report
+  description: >-
+    Sends the energy used yesterday, last week (Monday to Sunday) or last month at a time of your choice, like the
+    usage reports of the gridyard app. If several reports are due on one day, only the longest period comes, so
+    there is at most one notification a day. The values come from the long-term statistics of Home Assistant in its
+    time zone; a new meter that starts again at zero does not distort them. A report for a period with a day without
+    statistics is skipped. Texts in German ("Gestern 8,4 kWh") or English ("Yesterday 8.4 kWh").
+  domain: automation
+  author: gridyard
+  source_url: https://github.com/Gridyard/home-assistant/blob/main/blueprints/automation/gridyard/verbrauchsbericht.yaml
+  homeassistant:
+    min_version: 2026.10.0
+  input:
+    energy_import:
+      name: Energy import
+      description: Meter reading of the energy taken from the grid, usually *Energy import* of the gridyard device.
+      selector:
+        entity:
+          filter:
+            - integration: gridyard
+              domain: sensor
+              device_class: energy
+    energy_export:
+      name: Energy export (optional)
+      description: Meter reading of the energy fed into the grid. The report names it when it is above zero.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - integration: gridyard
+              domain: sensor
+              device_class: energy
+    notify_targets:
+      name: Send to
+      description: Notifiers that get the report, for example the Home Assistant app on your phone.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: notify
+    report_time:
+      name: Time
+      description: The statistics of the last hour of a day are ready shortly after midnight; choose 01:00 or later.
+      default: "08:00:00"
+      selector:
+        time:
+    reports:
+      name: Reports
+      default: [day, week, month]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Day (yesterday, every day)
+              value: day
+            - label: Week (Monday to Sunday, on Mondays)
+              value: week
+            - label: Month (on the 1st)
+              value: month
+    language:
+      name: Language
+      default: de
+      selector:
+        select:
+          options:
+            - label: Deutsch
+              value: de
+            - label: English
+              value: en
+
+mode: single
+
+triggers:
+  - trigger: time
+    at: !input report_time
+
+variables:
+  energy_import: !input energy_import
+  energy_export: !input energy_export
+  notify_targets: !input notify_targets
+  reports: !input reports
+  language: !input language
+  # The longest period wins, as in the app: month before week before day.
+  report: >-
+    {%- set today = now().date() -%}
+    {%- if 'month' in reports and today.day == 1 -%} month
+    {%- elif 'week' in reports and today.isoweekday() == 1 -%} week
+    {%- elif 'day' in reports -%} day
+    {%- endif -%}
+
+conditions:
+  - "{{ report != '' }}"
+
+actions:
+  # Periods in days back from today, local midnight: the report period and the period it is compared with.
+  - variables:
+      report_offset: >-
+        {%- set today = now().date() -%}
+        {%- set month_start = (today - timedelta(days=1)).replace(day=1) -%}
+        {{ {'day': 1, 'week': 7, 'month': (today - month_start).days}[report] }}
+      compare_offset: >-
+        {%- set today = now().date() -%}
+        {%- set month_start = (today - timedelta(days=1)).replace(day=1) -%}
+        {%- set previous_month_start = (month_start - timedelta(days=1)).replace(day=1) -%}
+        {{ {'day': 8, 'week': 14, 'month': (today - previous_month_start).days}[report] }}
+  # Daily rows in the time zone of Home Assistant. "change" is the difference of the statistics sum, which does not
+  # drop when a total_increasing sensor starts again at zero.
+  - action: recorder.get_statistics
+    data:
+      statistic_ids: "{{ [energy_import, energy_export] | select | list }}"
+      start_time: "{{ (today_at() - timedelta(days=compare_offset)).isoformat() }}"
+      end_time: "{{ today_at().isoformat() }}"
+      period: day
+      types: [change]
+      units:
+        energy: kWh
+    response_variable: statistics
+  - variables:
+      totals: >-
+        {%- set report_from = (now().date() - timedelta(days=report_offset)).isoformat() -%}
+        {%- set yesterday = (now().date() - timedelta(days=1)).isoformat() -%}
+        {%- set ns = namespace(current=0, current_days=0, before=0, before_days=0, yesterday=none, export=0) -%}
+        {%- for row in statistics.statistics.get(energy_import, []) if row.change is defined -%}
+          {%- set date = (row.start | as_datetime | as_local).date().isoformat() -%}
+          {%- if date >= report_from -%}
+            {%- set ns.current = ns.current + row.change -%}
+            {%- set ns.current_days = ns.current_days + 1 -%}
+          {%- else -%}
+            {%- set ns.before = ns.before + row.change -%}
+            {%- set ns.before_days = ns.before_days + 1 -%}
+          {%- endif -%}
+          {%- if date == yesterday -%}
+            {%- set ns.yesterday = row.change -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {%- for row in statistics.statistics.get(energy_export, []) if row.change is defined -%}
+          {%- if (row.start | as_datetime | as_local).date().isoformat() >= report_from -%}
+            {%- set ns.export = ns.export + row.change -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {{ {'current': ns.current, 'current_days': ns.current_days, 'before': ns.before,
+            'before_days': ns.before_days, 'yesterday': ns.yesterday, 'export': ns.export} }}
+  # Without statistics for every day of the period the sum would be too low; Home Assistant reports the outage itself.
+  - condition: template
+    value_template: "{{ totals.current_days == report_offset }}"
+  - variables:
+      # Day: average of the 7 days before, at least 4 with statistics. Week and month: the whole period before.
+      baseline: >-
+        {%- set compare_days = compare_offset - report_offset -%}
+        {%- if report == 'day' and totals.before_days >= 4 -%}
+          {{ totals.before / totals.before_days }}
+        {%- elif report != 'day' and totals.before_days == compare_days -%}
+          {{ totals.before }}
+        {%- else -%}
+          {{ none }}
+        {%- endif -%}
+      text: >-
+        {%- macro kwh(value) -%}
+          {%- set shown = '{:,.0f}'.format(value) if value >= 999.95 else '{:,.1f}'.format(value) -%}
+          {%- if language == 'de' -%}
+            {%- set shown = shown | replace(',', ' ') | replace('.', ',') | replace(' ', '.') -%}
+          {%- endif -%}
+          {{ shown }} kWh
+        {%- endmacro -%}
+        {%- set words = {
+          'de': {
+            'day': 'Gestern', 'week': 'Letzte Woche',
+            'months': ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September',
+                       'Oktober', 'November', 'Dezember'],
+            'than': {'day': 'im Schnitt der Woche davor', 'week': 'die Woche davor', 'month': 'im Vormonat'},
+            'more': '{} % mehr als {}.', 'less': '{} % weniger als {}.', 'same': 'Etwa wie {}.',
+            'export': 'Eingespeist {}.', 'yesterday': 'Gestern {}.',
+          },
+          'en': {
+            'day': 'Yesterday', 'week': 'Last week',
+            'months': ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+                       'October', 'November', 'December'],
+            'than': {'day': 'the average of the week before', 'week': 'the week before',
+                     'month': 'the month before'},
+            'more': '{}% more than {}.', 'less': '{}% less than {}.', 'same': 'About the same as {}.',
+            'export': 'Exported {}.', 'yesterday': 'Yesterday {}.',
+          },
+        }[language] -%}
+        {%- set month = (now().date() - timedelta(days=report_offset)).month -%}
+        {%- set period = words.months[month - 1] if report == 'month' else words[report] -%}
+        {%- set lines = [] -%}
+        {%- if baseline is number and baseline > 0 -%}
+          {%- set percent = ((totals.current - baseline) / baseline * 100) | round(0) | int -%}
+          {%- if percent | abs <= 3 -%}
+            {%- set lines = lines + [words.same.format(words.than[report])] -%}
+          {%- elif percent > 0 -%}
+            {%- set lines = lines + [words.more.format(percent, words.than[report])] -%}
+          {%- else -%}
+            {%- set lines = lines + [words.less.format(percent | abs, words.than[report])] -%}
+          {%- endif -%}
+        {%- endif -%}
+        {%- if totals.export >= 0.05 -%}
+          {%- set lines = lines + [words.export.format(kwh(totals.export))] -%}
+        {%- endif -%}
+        {%- if report != 'day' and 'day' in reports and totals.yesterday is not none -%}
+          {%- set lines = lines + [words.yesterday.format(kwh(totals.yesterday))] -%}
+        {%- endif -%}
+        {{ {'title': period ~ ' ' ~ kwh(totals.current), 'message': lines | join(' ')} }}
+  - if: "{{ text.message != '' }}"
+    then:
+      - action: notify.send_message
+        target:
+          entity_id: "{{ notify_targets }}"
+        data:
+          title: "{{ text.title }}"
+          message: "{{ text.message }}"
+    else:
+      - action: notify.send_message
+        target:
+          entity_id: "{{ notify_targets }}"
+        data:
+          message: "{{ text.title }}"

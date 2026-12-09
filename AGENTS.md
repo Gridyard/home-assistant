@@ -5,6 +5,7 @@ Home Assistant custom integration `gridyard`, installed through HACS. This repos
 | Path | Content |
 | --- | --- |
 | `custom_components/gridyard/` | the integration |
+| `blueprints/` | blueprints for users, tested in `tests/test_blueprint.py` |
 | `tests/` | tests with `pytest-homeassistant-custom-component` |
 | `.claude/skills/` | Home Assistant Core agent skills ([README](.claude/skills/README.md)) |
 
