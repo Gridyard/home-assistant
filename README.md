@@ -91,6 +91,40 @@ instead of reporting a wrong value:
    if has_value('sensor.sm_xxxxxx_power_import') and has_value('sensor.sm_xxxxxx_power_export') else none }}
 ```
 
+### Usage report
+
+The blueprint *gridyard usage report* sends the energy used yesterday, last week or last month to your phone, like
+the usage reports of the gridyard app:
+
+| Report | When | Example (German, the default) | Example (English) |
+| --- | --- | --- | --- |
+| Day | every day, for yesterday | *Gestern 8,4 kWh* · 12 % weniger als im Schnitt der Woche davor. Eingespeist 5,1 kWh. | *Yesterday 8.4 kWh* · 12% less than the average of the week before. Exported 5.1 kWh. |
+| Week | on Mondays, for Monday to Sunday | *Letzte Woche 61,2 kWh* · Etwa wie die Woche davor. Gestern 8,4 kWh. | *Last week 61.2 kWh* · About the same as the week before. Yesterday 8.4 kWh. |
+| Month | on the 1st, for the month before | *November 262,0 kWh* · 5 % mehr als im Vormonat. Gestern 8,4 kWh. | *November 262.0 kWh* · 5% more than the month before. Yesterday 8.4 kWh. |
+
+If several reports are due on one day, only the longest period comes, so there is at most one notification a day.
+The day report compares with the average of the 7 days before (at least 4 with statistics), the week and month
+reports with the whole period before; within ±3 % the text says *about the same*.
+
+[![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FGridyard%2Fhome-assistant%2Fmain%2Fblueprints%2Fautomation%2Fgridyard%2Fverbrauchsbericht.yaml)
+
+1. Select the button to import the blueprint, or import
+   `https://github.com/Gridyard/home-assistant/blob/main/blueprints/automation/gridyard/verbrauchsbericht.yaml`
+   under **Settings → Automations & scenes → Blueprints → Import blueprint**.
+2. Select **Create automation** on the blueprint.
+3. Choose *Energy import*, optionally *Energy export*, the notifier of your phone from the Home Assistant app, the
+   time, the reports and the language, then save.
+
+The values come from the long-term statistics of Home Assistant through the action
+[`recorder.get_statistics`](https://www.home-assistant.io/actions/recorder.get_statistics/): the `change` of each
+day in the time zone of Home Assistant. The change follows the statistics sum, which keeps counting when a replaced
+meter starts again at zero ([long-term statistics](https://www.home-assistant.io/docs/configuration/long-term-statistics/)).
+For the same values as in the app, Home Assistant needs the time zone of your household.
+
+The report is skipped if a day of the period has no statistics, for example while the device was offline; Home
+Assistant shows the outage on the device. A report missed while Home Assistant was not running is not sent later.
+The report has no costs; Home Assistant shows them in the energy dashboard.
+
 ### Options
 
 Under **Configure** on the integration entry you can:

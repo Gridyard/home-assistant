@@ -19,3 +19,4 @@ and versions follow [Semantic Versioning](https://semver.org/).
   only releases for the hardware variant the device reports.
 - Diagnostics download without host, setup code, meter key or readings.
 - Reload when the meter profile changes outside the options, for example in the gridyard app.
+- Blueprint *gridyard usage report* for the energy of yesterday, last week or last month as a notification.
