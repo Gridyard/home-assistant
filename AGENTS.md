@@ -7,11 +7,9 @@ Home Assistant custom integration `gridyard`, installed through HACS. This repos
 | `custom_components/gridyard/` | the integration |
 | `blueprints/` | blueprints for users, tested in `tests/test_blueprint.py` |
 | `tests/` | tests with `pytest-homeassistant-custom-component` |
-| `.claude/skills/` | Home Assistant Core agent skills ([README](.claude/skills/README.md)) |
 
 ## Rules
 
-- Use `ha-integration-knowledge` when writing or testing and `ha-review` before every pull request.
 - Protocol and device logic belong in the library [`gridyard`](https://github.com/Gridyard/python-gridyard), not in
   the integration.
 - Tests run against the Home Assistant version that `pytest-homeassistant-custom-component` in
