@@ -205,18 +205,78 @@ button for at least 12 seconds, release it, then press it briefly within 5 secon
 
 ## Development
 
-Requires Python 3.14.
+For maintainers. Rules for contributions: [AGENTS.md](AGENTS.md). Protocol and device logic live in the library
+[`gridyard`](https://github.com/Gridyard/python-gridyard); this repository maps it to Home Assistant.
+
+### Set up
+
+**Where:** a clone of this repository. **Needs:** Python 3.14, as in CI.
 
 ```sh
 python3.14 -m venv .venv
-.venv/bin/pip install -r requirements_test.txt
-.venv/bin/ruff check
-.venv/bin/ruff format --check
-.venv/bin/pytest
+.venv/bin/pip install -r requirements_test.txt   # test harness, ruff and the library, all pinned
 ```
 
-To test firmware updates against a release server of your own, set `GRIDYARD_MANIFEST_URL` to its `manifest.json`
-in the environment of Home Assistant.
+`requirements_test.txt` pins `pytest-homeassistant-custom-component` (and with it the Home Assistant version the
+tests run against), `ruff`, and `gridyard`: from a commit of the library repository as long as the version in
+`manifest.json` is not on PyPI.
+
+### Lint and test
+
+```sh
+.venv/bin/ruff check            # lint; rules in pyproject.toml
+.venv/bin/ruff format --check   # formatting; `ruff format` fixes it
+.venv/bin/pytest                # all tests in tests/
+```
+
+Success: all three end without errors. CI ([ci.yml](.github/workflows/ci.yml)) runs them on every push and pull
+request, together with hassfest (the manifest, translation and structure check of Home Assistant) and the HACS action.
+
+- The tests need no device: `tests/conftest.py` replaces `GridyardClient` with a mock that answers with the examples
+  of the local API contract in `tests/fixtures/` (synthetic values; source in its README). Firmware manifest and image
+  are mocked as well.
+- `tests/snapshots/*.ambr` hold the expected sensors and diagnostics. After an intended change, update them with
+  `.venv/bin/pytest --snapshot-update` and review the diff.
+- `tests/test_blueprint.py` runs the blueprint against recorder statistics of a frozen date.
+
+### Test with a device
+
+**Where:** a Home Assistant test instance in the same network as a device with the local API.
+
+1. Copy `custom_components/gridyard` into `custom_components/` of the configuration directory and restart Home
+   Assistant. Home Assistant installs the library from `requirements` in `manifest.json` (`gridyard==<version>`) with
+   pip, so that version must be on PyPI. Success: *gridyard* appears under **Add integration**.
+2. Turn on debug logs: **Settings → Devices & services → gridyard → ⋮ → Enable debug logging**, or in
+   `configuration.yaml`:
+   ```yaml
+   logger:
+     logs:
+       custom_components.gridyard: debug
+   ```
+   Success: **Settings → System → Logs** shows a line `Finished fetching gridyard data …` every 5 seconds. Turning
+   debug logging off in the UI downloads the log.
+3. Add the device as in [Setup](#2-add-the-device-in-home-assistant).
+4. Firmware updates against a release server of your own: set `GRIDYARD_MANIFEST_URL` to its `manifest.json` in the
+   environment of Home Assistant and restart. Without it, the integration reads the latest release of
+   [Gridyard/firmware](https://github.com/Gridyard/firmware).
+
+To talk to a device without Home Assistant, use `gridyard-check` of the
+[library](https://github.com/Gridyard/python-gridyard#usage).
+
+### Release
+
+1. New library version needed? Release it first
+   ([library releases](https://github.com/Gridyard/python-gridyard#release)), then set `gridyard==<version>` in
+   `requirements` of `custom_components/gridyard/manifest.json` and as the `gridyard` line of `requirements_test.txt`.
+   The integration hides firmware releases whose `min_api` is above `API` of the library.
+2. Raise `version` in `custom_components/gridyard/manifest.json` ([Semantic Versioning](https://semver.org/)).
+3. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [<version>] - <yyyy-mm-dd>` and add a new empty
+   `## [Unreleased]` above it.
+4. Pull request from `stage/<task>` to `main`; CI must pass; a maintainer merges.
+
+The minimum Home Assistant version is in `hacs.json` (`homeassistant`) and under [Requirements](#requirements); the
+lower bounds of the library's dependencies follow the pins of that Home Assistant version. `.github/workflows/` has no
+release workflow: tags and GitHub releases are not automated.
 
 ## License
 
