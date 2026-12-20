@@ -544,6 +544,9 @@
       },
       "rssi": {
         "name": "Wi-Fi signal"
+      },
+      "wifi_ssid": {
+        "name": "Wi-Fi network"
       }
     },
     "update": {

@@ -52,10 +52,12 @@ gridyard account, and Home Assistant reads the same values locally.
   phase where the meter reports them.
 - **Power** in W, positive for import, also for a meter that sends none: from import minus export, or from the sum of
   L1 to L3. It needs every value in one unit, else the sensor is missing or unavailable. Import alone gives no *Power*.
-- **Diagnostic sensors:** *Meter* (state of the meter connection), *Data quality*, *Mode*, *Meter profile* and
-  *Wi-Fi signal* (disabled by default).
+- **Diagnostic sensors:** *Meter* (state of the meter connection), *Data quality*, *Mode*, *Meter profile*,
+  *Wi-Fi network* and *Wi-Fi signal* (disabled by default). *Wi-Fi network* is the name of the Wi-Fi stored on the
+  device, read on setup; it stays unknown without one and with firmware that does not report it.
 - **Firmware update** entity, see [Firmware updates](#firmware-updates).
-- **Diagnostics download** without host, setup code, meter key or readings; the device ID is shortened.
+- **Diagnostics download** without host, setup code, meter key or readings; the device ID is shortened. It contains
+  the Wi-Fi name; the log never does.
 
 Home Assistant reads the device every 5 seconds. When the meter delivers no usable data, the value sensors become
 unavailable; the diagnostic sensors say why.
