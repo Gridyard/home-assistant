@@ -29,7 +29,10 @@ async def test_diagnostics(
     mock_gridyard_client: AsyncMock,
     snapshot: SnapshotAssertion,
 ) -> None:
-    """Test the download holds no setup code, host, reading or full device_id."""
+    """Test the download holds no setup code, host, reading or full device_id.
+
+    The Wi-Fi name stays: it helps with support and is no secret.
+    """
     await setup_integration(hass, mock_config_entry)
 
     diagnostics = await get_diagnostics_for_config_entry(
@@ -41,6 +44,7 @@ async def test_diagnostics(
     assert HOST not in text
     assert DEVICE_ID not in text
     assert diagnostics["device"]["device_id"] == "…6789ab"
+    assert diagnostics["device"]["wifi_ssid"] == "Heimnetz"
     record = mock_gridyard_client.state.return_value.record
     for value in record.values:
         assert str(value.value) not in text

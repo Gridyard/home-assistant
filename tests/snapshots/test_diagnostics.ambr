@@ -10,6 +10,7 @@
       'profile_count': 86,
       'profile_id': 'sml-ebz-dd3',
       'variant': 'smartmeter-8mb',
+      'wifi_ssid': 'Heimnetz',
     }),
     'entry': dict({
       'data': dict({

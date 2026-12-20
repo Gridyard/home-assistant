@@ -223,6 +223,12 @@ DIAGNOSTIC_SENSORS: tuple[GridyardDiagnosticDescription, ...] = (
         entity_registry_enabled_default=False,
         value_fn=lambda coordinator: coordinator.data.diag.get("rssi"),
     ),
+    # From device-info, read on setup; never logged.
+    GridyardDiagnosticDescription(
+        key="wifi_ssid",
+        translation_key="wifi_ssid",
+        value_fn=lambda coordinator: coordinator.device.wifi_ssid,
+    ),
 )
 
 
@@ -322,7 +328,7 @@ class GridyardSensor(GridyardEntity, SensorEntity):
 
 
 class GridyardDiagnosticSensor(GridyardEntity, SensorEntity):
-    """State of the device for diagnosis: meter, quality, mode, profile, signal."""
+    """State of the device for diagnosis: meter, quality, mode, profile, Wi-Fi."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     entity_description: GridyardDiagnosticDescription

@@ -1,5 +1,6 @@
 """Test the gridyard sensors."""
 
+import logging
 from collections.abc import Generator
 from dataclasses import replace
 from decimal import Decimal
@@ -7,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
-from gridyard import CannotConnect, Quality, State, Value
+from gridyard import CannotConnect, DeviceInfo, Quality, State, Value
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
@@ -33,6 +34,7 @@ METER_STATE = "sensor.sm_6789ab_meter"
 QUALITY = "sensor.sm_6789ab_data_quality"
 PROFILE = "sensor.sm_6789ab_meter_profile"
 RSSI = "sensor.sm_6789ab_wi_fi_signal"
+WIFI = "sensor.sm_6789ab_wi_fi_network"
 
 
 def value_sensors(
@@ -189,13 +191,14 @@ async def test_diagnostic_sensors(
     entity_registry: er.EntityRegistry,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """Test meter state, quality, mode and profile; the signal is off by default."""
+    """Test meter state, quality, mode, profile, Wi-Fi; the signal is off by default."""
     await setup_integration(hass, mock_config_entry)
 
     assert hass.states.get(METER_STATE).state == "valid"
     assert hass.states.get(QUALITY).state == "valid"
     assert hass.states.get("sensor.sm_6789ab_mode").state == "local"
     assert hass.states.get(PROFILE).state == "sml-ebz-dd3"
+    assert hass.states.get(WIFI).state == "Heimnetz"
     assert hass.states.get(RSSI) is None
     assert (
         entity_registry.async_get(RSSI).disabled_by
@@ -293,3 +296,55 @@ async def test_power_from_meter(
 
     assert hass.states.get(POWER).state == "-432.1"
     assert len(value_sensors(entity_registry, mock_config_entry)) == 11
+
+
+@pytest.mark.parametrize(
+    ("wifi_ssid", "expected"),
+    [
+        (None, STATE_UNKNOWN),
+        ("Caf\ufffd \ufffd", "Caf\ufffd \ufffd"),
+        ("missing", STATE_UNKNOWN),
+    ],
+    ids=["none-stored", "replacement-character", "missing-field"],
+)
+async def test_wifi_ssid(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    wifi_ssid: str | None,
+    expected: str,
+) -> None:
+    """Test no value without a stored Wi-Fi or from older firmware; U+FFFD stays."""
+    data = load_json_object_fixture("device-info.json")
+    if wifi_ssid == "missing":
+        del data["wifi_ssid"]
+    else:
+        data["wifi_ssid"] = wifi_ssid
+    mock_gridyard_client.device_info.return_value = DeviceInfo.from_json(data)
+
+    await setup_integration(hass, mock_config_entry)
+
+    assert hass.states.get(WIFI).state == expected
+
+
+async def test_wifi_ssid_not_logged(
+    hass: HomeAssistant,
+    caplog: pytest.LogCaptureFixture,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test neither the integration nor the library writes the Wi-Fi name to the log."""
+    for name in ("custom_components.gridyard", "gridyard"):
+        caplog.set_level(logging.DEBUG, logger=name)
+    await setup_integration(hass, mock_config_entry)
+    mock_gridyard_client.state.side_effect = CannotConnect("refused")
+    await next_update(hass, freezer)
+
+    ours = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name.startswith(("custom_components.gridyard", "gridyard"))
+    ]
+    assert ours
+    assert not [message for message in ours if "Heimnetz" in message]

@@ -14,7 +14,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   similar meters; removal of the meter in the options.
 - Repair issues for a meter that sends no power until it is unlocked with its PIN, and for a suspected new meter.
 - Sensors for the values of the meter profile, per tariff and phase; diagnostic sensors for meter state, data
-  quality, mode, meter profile and Wi-Fi signal.
+  quality, mode, meter profile, Wi-Fi network and Wi-Fi signal.
 - A power sensor for meters that send power only per phase, or import and export apart.
 - Firmware update entity with a check of the releases in Gridyard/firmware, which can be switched off. It offers
   only releases for the hardware variant the device reports.
