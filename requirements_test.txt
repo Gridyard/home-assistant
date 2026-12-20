@@ -1,4 +1,4 @@
 pytest-homeassistant-custom-component==0.13.375
 ruff==0.16.9
 # gridyard 0.2.0 is not on PyPI yet; this commit of main is that version so far.
-gridyard @ git+https://github.com/Gridyard/python-gridyard@03b244b13047fcc844c9e6be16c490c278c9248d
+gridyard @ git+https://github.com/Gridyard/python-gridyard@6b25a00519b5cc1cf25c5eaae54eb4de31cfc697

@@ -7,6 +7,7 @@ from unittest.mock import ANY, AsyncMock
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from gridyard import (
+    MANIFEST_URL,
     CannotConnect,
     GridyardError,
     UpdateFailed,
@@ -32,12 +33,30 @@ from pytest_homeassistant_custom_component.common import (
 )
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
-from custom_components.gridyard.const import CONF_UPDATE_CHECK, DOMAIN, UPDATE_INTERVAL
+from custom_components.gridyard.const import (
+    CONF_UPDATE_CHECK,
+    DOMAIN,
+    MANIFEST_URL_ENV,
+    UPDATE_INTERVAL,
+)
 
 from . import setup_integration
 from .conftest import DEVICE_ID, IMAGE, RELEASE
 
 FIRMWARE = "update.sm_6789ab_firmware"
+# One release per variant; the manifest of another variant gives a 404.
+RELEASES = {
+    "smartmeter-4mb": replace(RELEASE, version="v0.5.1", variant="smartmeter-4mb"),
+    "smartmeter-8mb": RELEASE,
+}
+
+
+async def fetch_release(websession: object, variant: str, url: str) -> object:
+    """Return the release of variant like the library, or raise for a 404."""
+    if variant not in RELEASES:
+        msg = f"{url}: ClientResponseError: 404, message='Not Found'"
+        raise CannotConnect(msg)
+    return RELEASES[variant]
 
 
 async def install(hass: HomeAssistant) -> None:
@@ -125,8 +144,9 @@ async def test_no_offer_without_variant(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_gridyard_client: AsyncMock,
+    mock_fetch_release: AsyncMock,
 ) -> None:
-    """Test a device that reports no variant gets no release.
+    """Test a device that reports no variant gets no release and reads none.
 
     Firmware that predates variants reports none and takes no image of a variant.
     """
@@ -138,6 +158,46 @@ async def test_no_offer_without_variant(
     state = hass.states.get(FIRMWARE)
     assert state.state == STATE_OFF
     assert state.attributes[ATTR_LATEST_VERSION] == "v0.5.0"
+    mock_fetch_release.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "variant", ["smartmeter-4mb", "smartmeter-8mb", "smartmeter-other"]
+)
+async def test_offer_per_variant(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    mock_fetch_release: AsyncMock,
+    variant: str,
+) -> None:
+    """Test each variant gets the release of its own manifest; a 404 offers nothing."""
+    mock_fetch_release.side_effect = fetch_release
+    old_state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.state.return_value = replace(old_state, variant=variant)
+
+    await setup_integration(hass, mock_config_entry)
+
+    release = RELEASES.get(variant)
+    latest = "v0.5.0" if release is None else release.version
+    assert hass.states.get(FIRMWARE).attributes[ATTR_LATEST_VERSION] == latest
+    mock_fetch_release.assert_awaited_once_with(ANY, variant, MANIFEST_URL)
+
+
+@pytest.mark.usefixtures("mock_gridyard_client")
+async def test_manifest_url_from_environment(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_config_entry: MockConfigEntry,
+    mock_fetch_release: AsyncMock,
+) -> None:
+    """Test a test instance reads the manifest of the variant from its own address."""
+    url = "https://example.invalid/firmware/{variant}.json"
+    monkeypatch.setenv(MANIFEST_URL_ENV, url)
+
+    await setup_integration(hass, mock_config_entry)
+
+    mock_fetch_release.assert_awaited_once_with(ANY, "smartmeter-8mb", url)
 
 
 async def test_offer_after_usb_flash(
@@ -145,14 +205,19 @@ async def test_offer_after_usb_flash(
     freezer: FrozenDateTimeFactory,
     mock_config_entry: MockConfigEntry,
     mock_gridyard_client: AsyncMock,
+    mock_fetch_release: AsyncMock,
 ) -> None:
-    """Test the offer follows once the device reports a variant, without a reload."""
+    """Test the offer follows once the device reports a variant, without a reload.
+
+    The manifest of the variant is read right away, not only after 6 h.
+    """
     old_state = mock_gridyard_client.state.return_value
     mock_gridyard_client.state.return_value = replace(
         old_state, firmware="v0.4.0", variant=None
     )
     await setup_integration(hass, mock_config_entry)
     assert hass.states.get(FIRMWARE).state == STATE_OFF
+    mock_fetch_release.assert_not_called()
 
     mock_gridyard_client.state.return_value = old_state
     freezer.tick(UPDATE_INTERVAL)
@@ -163,6 +228,7 @@ async def test_offer_after_usb_flash(
     assert state.state == STATE_ON
     assert state.attributes[ATTR_INSTALLED_VERSION] == "v0.5.0"
     assert state.attributes[ATTR_LATEST_VERSION] == "v0.6.0"
+    mock_fetch_release.assert_awaited_once_with(ANY, "smartmeter-8mb", MANIFEST_URL)
 
 
 @pytest.mark.usefixtures("mock_fetch_image")

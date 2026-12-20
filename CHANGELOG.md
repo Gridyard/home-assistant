@@ -16,8 +16,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Sensors for the values of the meter profile, per tariff and phase; diagnostic sensors for meter state, data
   quality, mode, meter profile, Wi-Fi network and Wi-Fi signal.
 - A power sensor for meters that send power only per phase, or import and export apart.
-- Firmware update entity with a check of the releases in Gridyard/firmware, which can be switched off. It offers
-  only releases for the hardware variant the device reports.
+- Firmware update entity with a check of the releases in Gridyard/firmware, which can be switched off. It reads the
+  manifest of the hardware variant the device reports and offers only releases for that variant.
 - Diagnostics download without host, setup code, meter key or readings.
 - Reload when the meter profile changes outside the options, for example in the gridyard app.
 - Blueprint *gridyard usage report* for the energy of yesterday, last week or last month as a notification.

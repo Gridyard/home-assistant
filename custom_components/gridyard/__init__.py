@@ -33,7 +33,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: GridyardConfigEntry) -> 
     coordinator = GridyardCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     if entry.options.get(CONF_UPDATE_CHECK, True):
-        coordinator.firmware = GridyardFirmwareCoordinator(hass, entry)
+        coordinator.firmware = GridyardFirmwareCoordinator(
+            hass, entry, coordinator.data.variant
+        )
         # Not first_refresh: GitHub being down must not stop the setup.
         await coordinator.firmware.async_refresh()
     entry.runtime_data = coordinator
