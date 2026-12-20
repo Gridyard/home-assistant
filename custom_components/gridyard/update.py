@@ -40,7 +40,7 @@ async def async_setup_entry(
 
 
 class GridyardUpdate(GridyardEntity, UpdateEntity):
-    """Firmware of the device, with the latest release from the manifest."""
+    """Firmware of the device, with the latest release for its variant."""
 
     _attr_device_class = UpdateDeviceClass.FIRMWARE
     _attr_entity_category = EntityCategory.CONFIG
@@ -79,7 +79,7 @@ class GridyardUpdate(GridyardEntity, UpdateEntity):
         # From state, not device-info: a device flashed over USB to firmware with
         # a variant reports it without a reload of the entry.
         variant = self.coordinator.data.variant
-        if variant is None or release.variant != variant:
+        if release is None or variant is None or release.variant != variant:
             return None
         if release.min_api > API:
             return None

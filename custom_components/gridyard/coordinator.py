@@ -33,17 +33,23 @@ _LOGGER = logging.getLogger(__name__)
 type GridyardConfigEntry = ConfigEntry[GridyardCoordinator]
 
 
-class GridyardFirmwareCoordinator(DataUpdateCoordinator[FirmwareRelease]):
-    """Read manifest.json of the latest firmware release every 6 h.
+class GridyardFirmwareCoordinator(DataUpdateCoordinator[FirmwareRelease | None]):
+    """Read the manifest of the device variant in the latest release every 6 h.
 
     Exists only while the update check is on, so no request goes to GitHub
-    otherwise.
+    otherwise. A device that reports no variant gets no release, so nothing is
+    read for it.
     """
 
     config_entry: GridyardConfigEntry
 
-    def __init__(self, hass: HomeAssistant, config_entry: GridyardConfigEntry) -> None:
-        """Initialize the coordinator."""
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        config_entry: GridyardConfigEntry,
+        variant: str | None,
+    ) -> None:
+        """Initialize the coordinator for the variant the device reports."""
         super().__init__(
             hass,
             _LOGGER,
@@ -51,12 +57,17 @@ class GridyardFirmwareCoordinator(DataUpdateCoordinator[FirmwareRelease]):
             name=f"{DOMAIN} firmware",
             update_interval=FIRMWARE_CHECK_INTERVAL,
         )
+        self.variant = variant
         self._url = os.environ.get(MANIFEST_URL_ENV, MANIFEST_URL)
 
-    async def _async_update_data(self) -> FirmwareRelease:
-        """Read the release; a broken manifest means no offer and a log entry."""
+    async def _async_update_data(self) -> FirmwareRelease | None:
+        """Read the release; a missing or broken manifest: no offer, a log entry."""
+        if self.variant is None:
+            return None
         try:
-            return await fetch_release(async_get_clientsession(self.hass), self._url)
+            return await fetch_release(
+                async_get_clientsession(self.hass), self.variant, self._url
+            )
         except GridyardError as err:
             msg = f"Firmware manifest: {err}"
             raise UpdateFailed(msg) from err
@@ -105,6 +116,7 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
             self._set_firmware(state.firmware)
         if state.profile_id != self.device.profile_id:
             self._reload_for_profile(state.profile_id)
+        self._check_firmware(state.variant)
         async_update_issues(
             self.hass, self.device.device_id, self.config_entry.title, state
         )
@@ -119,6 +131,13 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
         )
         if device is not None:
             registry.async_update_device(device.id, sw_version=firmware)
+
+    def _check_firmware(self, variant: str | None) -> None:
+        """Read the manifest of a new variant, such as after a flash over USB."""
+        if self.firmware is None or self.firmware.variant == variant:
+            return
+        self.firmware.variant = variant
+        self.config_entry.async_create_task(self.hass, self.firmware.async_refresh())
 
     def _reload_for_profile(self, profile_id: str | None) -> None:
         """Reload the entry after the profile changed outside the options flow.

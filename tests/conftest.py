@@ -130,7 +130,7 @@ def device_without_profile(mock_gridyard_client: AsyncMock) -> AsyncMock:
 
 @pytest.fixture(autouse=True)
 def mock_fetch_release() -> Generator[AsyncMock]:
-    """Replace reading manifest.json; no test talks to GitHub."""
+    """Replace reading the manifest of a variant; no test talks to GitHub."""
     with patch(
         "custom_components.gridyard.coordinator.fetch_release", return_value=RELEASE
     ) as fetch_release:

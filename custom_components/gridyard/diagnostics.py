@@ -24,6 +24,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return entry, device and state; no code, key, readings or full device_id."""
     coordinator = entry.runtime_data
+    firmware = coordinator.firmware
     state = coordinator.data
     record = state.record
     return {
@@ -58,6 +59,6 @@ async def async_get_config_entry_diagnostics(
             ],
         },
         "firmware_release": None
-        if coordinator.firmware is None or not coordinator.firmware.last_update_success
-        else asdict(coordinator.firmware.data),
+        if firmware is None or not firmware.last_update_success or firmware.data is None
+        else asdict(firmware.data),
     }

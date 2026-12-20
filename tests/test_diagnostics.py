@@ -1,6 +1,7 @@
 """Test the diagnostics download."""
 
 import json
+from dataclasses import replace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -78,3 +79,21 @@ async def test_diagnostics_after_meter_key(
 
     assert key not in json.dumps(diagnostics)
     assert key.lower() not in json.dumps(diagnostics)
+
+
+async def test_diagnostics_without_variant(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test a device that reports no variant has no release in the download."""
+    state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.state.return_value = replace(state, variant=None)
+    await setup_integration(hass, mock_config_entry)
+
+    diagnostics = await get_diagnostics_for_config_entry(
+        hass, hass_client, mock_config_entry
+    )
+
+    assert diagnostics["firmware_release"] is None

@@ -156,10 +156,11 @@ sensors follow the new meter. While the options dialog of the device is open, it
 
 ## Firmware updates
 
-The integration reads `manifest.json` of the latest release in
-[Gridyard/firmware](https://github.com/Gridyard/firmware) every 6 hours and offers new firmware as an update if the
-release is built for the hardware variant the device reports. A device that reports no variant gets no offer; it needs
-a newer firmware over USB first. The integration downloads the image, checks its size and SHA-256, sends it to the
+Every 6 hours the integration reads the manifest of the hardware variant the device reports, such as
+`smartmeter-8mb.json`, from the latest release in [Gridyard/firmware](https://github.com/Gridyard/firmware). It offers
+new firmware as an update if the manifest names the same variant. A release without a manifest for the variant offers
+nothing. A device that reports no variant gets no offer and the integration reads nothing for it; it needs a newer
+firmware over USB first. Once the device reports another variant, the integration reads its manifest right away. The integration downloads the image, checks its size and SHA-256, sends it to the
 device and waits until the device confirms the new version after a trial boot. If the trial boot fails, the device
 runs the previous version again and Home Assistant says so. GitHub sees the address of your Home Assistant server.
 Switch the check off in the options of the integration; then no request goes to GitHub.
@@ -260,8 +261,9 @@ request, together with hassfest (the manifest, translation and structure check o
    Success: **Settings → System → Logs** shows a line `Finished fetching gridyard data …` every 5 seconds. Turning
    debug logging off in the UI downloads the log.
 3. Add the device as in [Setup](#2-add-the-device-in-home-assistant).
-4. Firmware updates against a release server of your own: set `GRIDYARD_MANIFEST_URL` to its `manifest.json` in the
-   environment of Home Assistant and restart. Without it, the integration reads the latest release of
+4. Firmware updates against a release server of your own: set `GRIDYARD_MANIFEST_URL` in the environment of Home
+   Assistant to the address of its manifests, with `{variant}` for the variant (for example
+   `http://192.0.2.20:8000/{variant}.json`), and restart. Without it, the integration reads the latest release of
    [Gridyard/firmware](https://github.com/Gridyard/firmware).
 
 To talk to a device without Home Assistant, use `gridyard-check` of the
