@@ -50,6 +50,8 @@ gridyard account, and Home Assistant reads the same values locally.
 
 - **Sensors** for each value the meter profile provides: energy, power, voltage, current and more, per tariff and
   phase where the meter reports them.
+- **Power** in W, positive for import, also for a meter that sends none: from import minus export, or from the sum of
+  L1 to L3. It needs every value in one unit, else the sensor is missing or unavailable. Import alone gives no *Power*.
 - **Diagnostic sensors:** *Meter* (state of the meter connection), *Data quality*, *Mode*, *Meter profile* and
   *Wi-Fi signal* (disabled by default).
 - **Firmware update** entity, see [Firmware updates](#firmware-updates).

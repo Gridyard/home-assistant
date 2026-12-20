@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
-from gridyard import Quality, Value
+from gridyard import Quality, Record, Value
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -250,7 +250,7 @@ async def async_setup_entry(
             return
         new_values = [
             value
-            for value in record.values
+            for value in _values(record)
             if value.quantity in SENSORS and _key(value) not in known
         ]
         known.update(_key(value) for value in new_values)
@@ -258,6 +258,17 @@ async def async_setup_entry(
 
     add_new_sensors()
     entry.async_on_unload(coordinator.async_add_listener(add_new_sensors))
+
+
+def _values(record: Record) -> tuple[Value, ...]:
+    """Return the values of the record, with the total power if the meter sends none.
+
+    The library derives it from the phases or from import and export.
+    """
+    power = record.power
+    if power is None or power in record.values:
+        return record.values
+    return (*record.values, power)
 
 
 def _key(value: Value) -> tuple[str, int, int]:
@@ -293,7 +304,7 @@ class GridyardSensor(GridyardEntity, SensorEntity):
         record = self.coordinator.data.record
         if record is None or record.quality not in USABLE_QUALITIES:
             return None
-        for value in record.values:
+        for value in _values(record):
             if _key(value) == self._value_key:
                 return value
         return None
