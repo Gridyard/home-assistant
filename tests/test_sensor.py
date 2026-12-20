@@ -2,11 +2,12 @@
 
 from collections.abc import Generator
 from dataclasses import replace
+from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
-from gridyard import CannotConnect, Quality, State
+from gridyard import CannotConnect, Quality, State, Value
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
@@ -26,6 +27,7 @@ from . import setup_integration
 from .conftest import DEVICE_ID
 
 ENERGY_IMPORT = "sensor.sm_6789ab_energy_import"
+POWER = "sensor.sm_6789ab_power"
 POWER_L1 = "sensor.sm_6789ab_power_l1"
 METER_STATE = "sensor.sm_6789ab_meter"
 QUALITY = "sensor.sm_6789ab_data_quality"
@@ -215,3 +217,79 @@ async def test_diagnostic_sensors_unknown_states(
 
     assert hass.states.get(METER_STATE).state == STATE_UNKNOWN
     assert hass.states.get("sensor.sm_6789ab_mode").state == STATE_UNKNOWN
+
+
+def with_values(state: State, *values: tuple[str, int, str]) -> State:
+    """Return state whose record has (quantity, phase, value) without tariff."""
+    record = replace(
+        state.record,
+        values=tuple(Value(q, 0, p, Decimal(m)) for q, p, m in values),
+    )
+    return replace(state, record=record)
+
+
+# (quantity, phase, value) of a meter without power, and the power it gives.
+DERIVED_POWER = {
+    "phases": (
+        [("power", 1, "160.5"), ("power", 2, "-240"), ("power", 3, "82")],
+        "2.5",
+    ),
+    "import-export": ([("power_import", 0, "0"), ("power_export", 0, "850")], "-850"),
+}
+
+
+@pytest.mark.parametrize("case", DERIVED_POWER.values(), ids=DERIVED_POWER.keys())
+async def test_power_derived(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    case: tuple[list[tuple[str, int, str]], str],
+) -> None:
+    """Test a meter without power gets a power sensor from phases or import and export.
+
+    It follows the values and is unavailable once one of them is missing.
+    """
+    values, power = case
+    state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.state.return_value = with_values(state, *values)
+    await setup_integration(hass, mock_config_entry)
+
+    assert hass.states.get(POWER).state == power
+    entity = er.async_get(hass).async_get(POWER)
+    assert entity.unique_id == f"{DEVICE_ID}_power_0_0"
+    assert hass.states.get(POWER).attributes["unit_of_measurement"] == "W"
+
+    mock_gridyard_client.state.return_value = with_values(state, *values[1:])
+    await next_update(hass, freezer)
+
+    assert hass.states.get(POWER).state == STATE_UNAVAILABLE
+
+
+async def test_power_missing_phase(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test two phases give no power sensor; the sum would be too small."""
+    state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.state.return_value = with_values(
+        state, ("power", 1, "160"), ("power", 2, "240")
+    )
+    await setup_integration(hass, mock_config_entry)
+
+    assert hass.states.get(POWER) is None
+    assert hass.states.get(POWER_L1).state == "160"
+
+
+@pytest.mark.usefixtures("mock_gridyard_client")
+async def test_power_from_meter(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test the power the meter sends wins over the sum of its phases."""
+    await setup_integration(hass, mock_config_entry)
+
+    assert hass.states.get(POWER).state == "-432.1"
+    assert len(value_sensors(entity_registry, mock_config_entry)) == 11
