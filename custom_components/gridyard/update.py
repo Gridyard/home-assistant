@@ -7,6 +7,7 @@ from gridyard import (
     DeviceError,
     FirmwareRelease,
     GridyardError,
+    RollbackReason,
     UpdateFailed,
     UpdateFellBack,
     fetch_image,
@@ -28,6 +29,15 @@ from .entity import GridyardEntity
 
 # Coordinator-based platform; Home Assistant refuses a second install while one runs.
 PARALLEL_UPDATES = 0
+
+# Message per reason the device gives for a discarded trial boot; without one, or with
+# one this integration does not know, update_fell_back.
+FELL_BACK: dict[RollbackReason | None, str] = {
+    RollbackReason.CRASH: "update_fell_back_crash",
+    RollbackReason.HEAP: "update_fell_back_heap",
+    RollbackReason.NO_CLOUD: "update_fell_back_no_cloud",
+    RollbackReason.NO_METER: "update_fell_back_no_meter",
+}
 
 
 async def async_setup_entry(
@@ -127,7 +137,7 @@ class GridyardUpdate(GridyardEntity, UpdateEntity):
         except UpdateFellBack as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
-                translation_key="update_fell_back",
+                translation_key=FELL_BACK.get(err.reason, "update_fell_back"),
                 translation_placeholders={"firmware": err.firmware},
             ) from err
         except UpdateFailed as err:
@@ -157,7 +167,7 @@ class GridyardUpdate(GridyardEntity, UpdateEntity):
     def _on_progress(self, sent: int, total: int) -> None:
         """Show the upload in whole percent; after it, restart and trial boot follow.
 
-        Their duration is unknown, so the progress shows without a percentage then.
+        They take 1 to 11 min, so the progress shows without a percentage then.
         """
         percentage = None if sent >= total else sent * 100 // total
         if percentage != self._attr_update_percentage:

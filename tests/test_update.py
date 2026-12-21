@@ -10,6 +10,7 @@ from gridyard import (
     MANIFEST_URL,
     CannotConnect,
     GridyardError,
+    RollbackReason,
     UpdateFailed,
     UpdateFellBack,
     UpdateRejected,
@@ -279,6 +280,26 @@ async def test_install(
     ("error", "translation_key"),
     [
         (UpdateFellBack("update: device fell back", "v0.5.0"), "update_fell_back"),
+        (
+            UpdateFellBack("update: fell back", "v0.5.0", RollbackReason.CRASH),
+            "update_fell_back_crash",
+        ),
+        (
+            UpdateFellBack("update: fell back", "v0.5.0", RollbackReason.HEAP),
+            "update_fell_back_heap",
+        ),
+        (
+            UpdateFellBack("update: fell back", "v0.5.0", RollbackReason.NO_CLOUD),
+            "update_fell_back_no_cloud",
+        ),
+        (
+            UpdateFellBack("update: fell back", "v0.5.0", RollbackReason.NO_METER),
+            "update_fell_back_no_meter",
+        ),
+        (
+            UpdateFellBack("update: fell back", "v0.5.0", RollbackReason.UNKNOWN),
+            "update_fell_back",
+        ),
         (UpdateFailed("update-begin: UPDATE_FAILED"), "update_failed"),
         (UpdateRejected("update-begin: UPDATE_REJECTED"), "update_rejected"),
         (CannotConnect("update: ServerDisconnectedError"), "update_failed"),
