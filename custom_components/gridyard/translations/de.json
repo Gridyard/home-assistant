@@ -565,6 +565,18 @@
     "update_fell_back": {
       "message": "Das Gerät hat die neue Firmware nicht gestartet und läuft wieder mit {firmware}"
     },
+    "update_fell_back_crash": {
+      "message": "Das Gerät ist im Probeboot der neuen Firmware neu gestartet, etwa nach einem Stromausfall, und läuft wieder mit {firmware}"
+    },
+    "update_fell_back_heap": {
+      "message": "Die neue Firmware ließ dem Gerät zu wenig Speicher; es läuft wieder mit {firmware}"
+    },
+    "update_fell_back_no_cloud": {
+      "message": "Die neue Firmware hat im Probeboot keinen gridyard-Server erreicht, und das Gerät läuft wieder mit {firmware}. Prüf die Internetverbindung und installiere noch einmal"
+    },
+    "update_fell_back_no_meter": {
+      "message": "Die neue Firmware hat im Probeboot keinen Messwert vom Zähler bekommen, und das Gerät läuft wieder mit {firmware}. Prüf den Lesekopf am Zähler und installiere noch einmal"
+    },
     "update_rejected": {
       "message": "Das Gerät hat die Firmware abgelehnt: {error}"
     },

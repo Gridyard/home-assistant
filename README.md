@@ -161,8 +161,9 @@ Every 6 hours the integration reads the manifest of the hardware variant the dev
 new firmware as an update if the manifest names the same variant. A release without a manifest for the variant offers
 nothing. A device that reports no variant gets no offer and the integration reads nothing for it; it needs a newer
 firmware over USB first. Once the device reports another variant, the integration reads its manifest right away. The integration downloads the image, checks its size and SHA-256, sends it to the
-device and waits until the device confirms the new version after a trial boot. If the trial boot fails, the device
-runs the previous version again and Home Assistant says so. GitHub sees the address of your Home Assistant server.
+device and waits until the device confirms the new version after a trial boot, which takes 1 to 10 minutes. If the
+trial boot fails, the device runs the previous version again and Home Assistant says why: a restart during the trial
+boot (also a power cut), too little memory, no connection to the gridyard server, or no reading from the meter. GitHub sees the address of your Home Assistant server.
 Switch the check off in the options of the integration; then no request goes to GitHub.
 
 ## Privacy

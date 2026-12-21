@@ -565,6 +565,18 @@
     "update_fell_back": {
       "message": "The device did not start the new firmware and runs {firmware} again"
     },
+    "update_fell_back_crash": {
+      "message": "The device restarted during the trial boot of the new firmware, for example after a power cut, and runs {firmware} again"
+    },
+    "update_fell_back_heap": {
+      "message": "The new firmware left the device too little memory; it runs {firmware} again"
+    },
+    "update_fell_back_no_cloud": {
+      "message": "The new firmware reached no gridyard server during its trial boot, and the device runs {firmware} again. Check the internet connection and install again"
+    },
+    "update_fell_back_no_meter": {
+      "message": "The new firmware received no reading from the meter during its trial boot, and the device runs {firmware} again. Check the reading head on the meter and install again"
+    },
     "update_rejected": {
       "message": "The device rejected the firmware: {error}"
     },

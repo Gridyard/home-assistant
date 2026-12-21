@@ -79,7 +79,9 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
     config_entry: GridyardConfigEntry
     device: DeviceInfo
     firmware: GridyardFirmwareCoordinator | None = None
-    # Set during a firmware upload; polling pauses and keeps the last state.
+    # Set during a firmware update, from the upload to the end of the trial boot (up to
+    # 11 min); polling pauses and keeps the last state. The library reads state itself
+    # meanwhile; on the local path the device needs these reads to confirm the firmware.
     updating = False
     # Set once the reload for a new profile is scheduled; the reload replaces this
     # coordinator, so it schedules one reload per profile change.
