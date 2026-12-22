@@ -22,3 +22,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Diagnostics download without host, setup code, meter key or readings.
 - Reload when the meter profile changes outside the options, for example in the gridyard app.
 - Blueprint *gridyard usage report* for the energy of yesterday, last week or last month as a notification.
+- README: widgets for consumption and costs of today, this week and this month with utility meters, a
+  statistics graph and the widgets of the Home Assistant app.

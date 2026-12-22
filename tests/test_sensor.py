@@ -14,6 +14,7 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -348,3 +349,58 @@ async def test_wifi_ssid_not_logged(
     ]
     assert ours
     assert not [message for message in ours if "Heimnetz" in message]
+
+
+# (Periodically resetting, kWh after 0.5 kWh, an outage and 1 kWh more)
+UTILITY_METER = {"counts-outage": (False, "1.5"), "default-loses-outage": (True, "0.5")}
+
+
+# The meter schedules its next reset at midnight; the test ends before it.
+@pytest.mark.parametrize("expected_lingering_timers", [True])
+@pytest.mark.parametrize("case", UTILITY_METER.values(), ids=UTILITY_METER.keys())
+async def test_utility_meter(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    case: tuple[bool, str],
+) -> None:
+    """Test a utility meter on Energy import, as the README sets it up for widgets.
+
+    With Periodically resetting off it also counts the energy used while the device was
+    offline, like the app; the default loses it.
+    """
+    periodically_resetting, used = case
+    state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.state.return_value = with_values(
+        state, ("energy_import", 0, "1000000")
+    )
+    await setup_integration(hass, mock_config_entry)
+    meter = {
+        "source": ENERGY_IMPORT,
+        "cycle": "daily",
+        "periodically_resetting": periodically_resetting,
+    }
+    assert await async_setup_component(
+        hass, "utility_meter", {"utility_meter": {"today": meter}}
+    )
+    await hass.async_block_till_done()
+
+    mock_gridyard_client.state.return_value = with_values(
+        state, ("energy_import", 0, "1000500")
+    )
+    await next_update(hass, freezer)
+    mock_gridyard_client.state.side_effect = CannotConnect("refused")
+    await next_update(hass, freezer)
+    assert hass.states.get(ENERGY_IMPORT).state == STATE_UNAVAILABLE
+    mock_gridyard_client.state.side_effect = None
+    mock_gridyard_client.state.return_value = with_values(
+        state, ("energy_import", 0, "1001500")
+    )
+    await next_update(hass, freezer)
+
+    today = hass.states.get("sensor.today")
+    assert today.state == used
+    assert today.attributes["unit_of_measurement"] == "kWh"
+    assert today.attributes["device_class"] == "energy"
+    assert today.attributes["state_class"] == "total_increasing"
