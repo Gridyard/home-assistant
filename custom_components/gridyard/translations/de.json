@@ -21,7 +21,7 @@
         }
       },
       "local_password": {
-        "description": "Dieses Gerät hat ein eigenes lokales Passwort. Gib dieses Passwort ein, nicht den Setup-Code vom Etikett.",
+        "description": "Dieses Gerät hat ein eigenes lokales Passwort. Gib dieses Passwort ein, nicht den Setup-Code vom Etikett.\n\nKennt es niemand mehr, setze das Gerät auf Werkseinstellungen zurück. Dann gilt wieder der Setup-Code, und du richtest WLAN und Zähler neu ein.",
         "data": {
           "local_password": "Lokales Passwort"
         },
@@ -60,7 +60,7 @@
         }
       },
       "reauth_password": {
-        "description": "{name} nimmt jetzt nur noch sein eigenes lokales Passwort an. Jemand hat es am Gerät gesetzt oder geändert. Gib dieses Passwort ein, nicht den Setup-Code vom Etikett.\n\nKennt es niemand mehr, setze das Gerät auf Werkseinstellungen zurück. Dann gilt wieder der Setup-Code.",
+        "description": "{name} nimmt jetzt nur noch sein eigenes lokales Passwort an. Jemand hat es am Gerät gesetzt oder geändert. Gib dieses Passwort ein, nicht den Setup-Code vom Etikett.\n\nKennt es niemand mehr, setze das Gerät auf Werkseinstellungen zurück. Dann gilt wieder der Setup-Code, und du richtest WLAN und Zähler neu ein.",
         "data": {
           "local_password": "Lokales Passwort"
         },
@@ -195,6 +195,13 @@
           "custom_continue": "Mit diesen Werten weiter"
         }
       },
+      "custom_edit_old": {
+        "description": "Die letzten Daten von deinem Zähler sind über {minutes} min alt. Lass den Zähler erneut erkennen, um die aktuellen Werte zu sehen. Findet das Gerät dabei ein passendes Modell, liest es damit weiter. Dein eigenes Profil bleibt gespeichert.",
+        "menu_options": {
+          "detect": "Erneut erkennen",
+          "custom_continue": "Mit diesen Werten weiter"
+        }
+      },
       "custom_no_power": {
         "description": "Dein Zähler sendet gerade keine Leistung. Viele Zähler senden sie erst nach Eingabe einer PIN. Gib zuerst die PIN ein und lass den Zähler dann erneut erkennen. Ein Profil, das du jetzt anlegst, liest die Leistung nie, auch nicht nach der PIN; du müsstest es dann bearbeiten.",
         "menu_options": {
@@ -213,11 +220,23 @@
           "model": "Zum Beispiel Hersteller und Modell vom Typenschild. Er erscheint als Modell des Geräts.",
           "values": "Jeder Wert wird ein Sensor. Das Gerät startet mit dem Profil neu, das dauert bis zu einer Minute."
         }
+      },
+      "custom_edit_direction": {
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nDie Richtung liest das Gerät getrennt; hier steht die Leistung immer ohne Minus. Lass die Leistung ausgewählt: Ohne sie verliert das Profil die Richtung. Wählst du die Leistung später wieder aus, hat sie beim Einspeisen kein Minus.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
+        "data": {
+          "model": "Name des Zählers",
+          "values": "Werte"
+        },
+        "data_description": {
+          "model": "Zum Beispiel Hersteller und Modell vom Typenschild. Er erscheint als Modell des Geräts.",
+          "values": "Jeder Wert wird ein Sensor. Das Gerät startet mit dem Profil neu, das dauert bis zu einer Minute."
+        }
       }
     },
     "error": {
       "api_unsupported": "Die Firmware des Geräts unterstützt Home Assistant noch nicht. Aktualisiere zuerst das Gerät.",
       "cannot_connect": "Verbindung fehlgeschlagen",
+      "invalid_host": "Gib nur die IP-Adresse oder den Hostnamen ein, ohne http:// und ohne Port",
       "invalid_auth": "Das Gerät hat den Setup-Code abgelehnt",
       "invalid_password": "Das Gerät hat das lokale Passwort abgelehnt. Groß- und Kleinschreibung zählt",
       "login_paused": "Das Gerät nimmt gerade keine Anmeldung an, weil vorher eine gescheitert ist. Warte bis zu 5 Minuten und versuche es dann erneut",
@@ -401,6 +420,13 @@
           "custom_continue": "Mit diesen Werten weiter"
         }
       },
+      "custom_edit_old": {
+        "description": "Die letzten Daten von deinem Zähler sind über {minutes} min alt. Lass den Zähler erneut erkennen, um die aktuellen Werte zu sehen. Findet das Gerät dabei ein passendes Modell, liest es damit weiter. Dein eigenes Profil bleibt gespeichert.",
+        "menu_options": {
+          "detect": "Erneut erkennen",
+          "custom_continue": "Mit diesen Werten weiter"
+        }
+      },
       "custom_no_power": {
         "description": "Dein Zähler sendet gerade keine Leistung. Viele Zähler senden sie erst nach Eingabe einer PIN. Gib zuerst die PIN ein und lass den Zähler dann erneut erkennen. Ein Profil, das du jetzt anlegst, liest die Leistung nie, auch nicht nach der PIN; du müsstest es dann bearbeiten.",
         "menu_options": {
@@ -411,6 +437,17 @@
       },
       "custom_edit_values": {
         "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
+        "data": {
+          "model": "Name des Zählers",
+          "values": "Werte"
+        },
+        "data_description": {
+          "model": "Zum Beispiel Hersteller und Modell vom Typenschild. Er erscheint als Modell des Geräts.",
+          "values": "Jeder Wert wird ein Sensor. Das Gerät startet mit dem Profil neu, das dauert bis zu einer Minute."
+        }
+      },
+      "custom_edit_direction": {
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nDie Richtung liest das Gerät getrennt; hier steht die Leistung immer ohne Minus. Lass die Leistung ausgewählt: Ohne sie verliert das Profil die Richtung. Wählst du die Leistung später wieder aus, hat sie beim Einspeisen kein Minus.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
         "data": {
           "model": "Name des Zählers",
           "values": "Werte"
@@ -447,6 +484,7 @@
     },
     "abort": {
       "cannot_connect": "Verbindung fehlgeschlagen",
+      "wrong_device": "Unter dieser Adresse antwortet ein anderes gridyard-Gerät. Home Assistant ändert die Adresse, sobald es das richtige Gerät im Netz findet",
       "remove_unsupported": "Die Firmware des Geräts kann den Zähler noch nicht entfernen. Installiere die neueste Firmware über das Firmware-Update des Geräts und versuch es dann noch einmal.",
       "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut"
     }

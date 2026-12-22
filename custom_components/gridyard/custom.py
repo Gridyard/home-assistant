@@ -20,6 +20,7 @@ from gridyard import (
     ConfigConflict,
     ConfigInvalid,
     CustomProfile,
+    CustomProfileChanged,
     GridyardClient,
     GridyardError,
     Profile,
@@ -77,6 +78,8 @@ class CustomFlowMixin:
     _telegram: Telegram | None = None
     _custom_input: dict[str, Any]
     _custom_errors: dict[str, str]
+    # The form that asked for name and values; it comes back with an error.
+    _custom_form = ""
 
     # Provided by the flow and by DetectFlowMixin.
     _client: Callable[[], AbstractAsyncContextManager[GridyardClient]]
@@ -165,7 +168,7 @@ class CustomFlowMixin:
         elif telegram is not None and telegram.family != self._custom_base.family:
             self._telegram = None  # another meter
         if self._telegram_minutes():
-            return await self.async_step_custom_old()
+            return self._show_old()
         return await self.async_step_custom_continue()
 
     def _telegram_minutes(self) -> int:
@@ -204,8 +207,18 @@ class CustomFlowMixin:
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Say how old the telegram is and offer a new detection."""
+        return self._show_old()
+
+    async def async_step_custom_edit_old(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Say so for an edit too, and that a detection can select another profile."""
+        return self._show_old()
+
+    def _show_old(self) -> ConfigFlowResult:
+        new = self._custom_base is None
         return self.async_show_menu(
-            step_id="custom_old",
+            step_id="custom_old" if new else "custom_edit_old",
             menu_options=["detect", "custom_continue"],
             description_placeholders={"minutes": str(self._telegram_minutes())},
         )
@@ -215,6 +228,8 @@ class CustomFlowMixin:
     ) -> ConfigFlowResult:
         """Show the form, or first a hint for a new profile without power."""
         if self._custom_base is not None:
+            if self._custom_base.reads_direction:
+                return await self.async_step_custom_edit_direction()
             return await self.async_step_custom_edit_values()
         if not self._telegram.sends_power:
             return await self.async_step_custom_no_power()
@@ -245,9 +260,19 @@ class CustomFlowMixin:
         """Ask for the name of the meter and the values of the stored profile."""
         return await self._async_values_form("custom_edit_values", user_input)
 
+    async def async_step_custom_edit_direction(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask the same for a profile that reads the direction of the power as a bit.
+
+        The meter sends its power without a sign then, and the bit goes with the power.
+        """
+        return await self._async_values_form("custom_edit_direction", user_input)
+
     async def _async_values_form(
         self, step_id: str, user_input: dict[str, Any] | None
     ) -> ConfigFlowResult:
+        self._custom_form = step_id
         errors, self._custom_errors = self._custom_errors, {}
         if user_input is not None:
             self._custom_input = user_input
@@ -313,13 +338,18 @@ class CustomFlowMixin:
         task, self._custom_task = self._custom_task, None
         try:
             self._detected_profile = task.result().id
+        except CustomProfileChanged:
+            return self.async_show_progress_done(next_step_id="custom_changed")
         except Exception as err:  # noqa: BLE001
             self._custom_errors = _store_errors(err)
-            new = self._custom_base is None
-            return self.async_show_progress_done(
-                next_step_id="custom_values" if new else "custom_edit_values"
-            )
+            return self.async_show_progress_done(next_step_id=self._custom_form)
         return self.async_show_progress_done(next_step_id=self.FINISH_STEP)
+
+    async def async_step_custom_changed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """End the flow: the edit started from a profile the device no longer has."""
+        return self.async_abort(reason="custom_changed")
 
     async def _async_store(self) -> CustomProfile:
         chosen = set(self._custom_input[CONF_VALUES])
@@ -327,10 +357,12 @@ class CustomFlowMixin:
         model = self._custom_input[CONF_MODEL].strip()
         if self._custom_base is not None:
             definition = self._custom_base.edit(model, values)
+            replaces = self._custom_base.profile_id
         else:
             definition = self._telegram.definition(model, values)
+            replaces = None
         async with self._client() as client:
-            return await client.set_custom_profile(definition)
+            return await client.set_custom_profile(definition, replaces=replaces)
 
     def _other_codes(self) -> str:
         """Return a list of the codes that cannot be chosen, as Markdown.

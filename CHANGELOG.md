@@ -10,15 +10,18 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Setup by host and setup code; Home Assistant checks the code over an encrypted session.
 - Discovery over mDNS (zeroconf), and a new request for the setup code when the device rejects the stored one
   five times in a row. A single rejection can come from another client that logs in at the same moment.
-- The local password of a device that has one, in setup and when it is set, changed or deleted later. Home Assistant
-  asks for it at once, without a login attempt, and keeps the setup code for the case that the password is deleted.
-- Another device at the address of an entry, for example with the same local password, delivers no readings.
+- The local password of a device that has one, in setup and when it is set, changed or deleted later. If it is new on
+  the device, Home Assistant asks for it at once, without a login attempt; a changed one counts as a rejected login.
+  The setup code stays stored for the case that the password is deleted.
+- Another device at the address of an entry, for example with the same local password, delivers no readings and its
+  settings cannot be changed there.
 - Meter profile and meter key in setup and options.
 - Meter detection by the device in setup and options, with the key of an encrypted meter and the choice between
   similar meters; removal of the meter in the options.
 - An own meter profile in setup and options, for a meter the device does not know: choose from the values the meter
-  sends. It can be edited without losing what the meter does not send at the moment, selected again and deleted. The
-  dialog names old data and a missing power reading before it creates a profile.
+  sends. It can be edited without losing what the meter does not send at the moment, selected again and deleted; a
+  profile that the device stored meanwhile is not overwritten. The dialog names old data and a missing power reading
+  before it creates a profile.
 - Repair issues for a meter that sends no power until it is unlocked with its PIN, after a detection or after
   5 minutes without power, and for a suspected new meter.
 - Sensors for the values the meter profile reads, per tariff and phase, also before the meter sends them; diagnostic

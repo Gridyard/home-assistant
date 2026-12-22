@@ -21,7 +21,7 @@
         }
       },
       "local_password": {
-        "description": "This device has its own local password. Enter that password, not the setup code from the label.",
+        "description": "This device has its own local password. Enter that password, not the setup code from the label.\n\nIf nobody knows it, factory reset the device. The setup code then works again, and you set up Wi-Fi and meter anew.",
         "data": {
           "local_password": "Local password"
         },
@@ -60,7 +60,7 @@
         }
       },
       "reauth_password": {
-        "description": "{name} takes only its own local password now. Someone set or changed it on the device. Enter that password, not the setup code from the label.\n\nIf nobody knows it, factory reset the device. The setup code then works again.",
+        "description": "{name} takes only its own local password now. Someone set or changed it on the device. Enter that password, not the setup code from the label.\n\nIf nobody knows it, factory reset the device. The setup code then works again, and you set up Wi-Fi and meter anew.",
         "data": {
           "local_password": "Local password"
         },
@@ -195,6 +195,13 @@
           "custom_continue": "Continue with these values"
         }
       },
+      "custom_edit_old": {
+        "description": "The latest data from your meter is more than {minutes} min old. Detect the meter again to see its current values. If the device finds a matching model, it continues with that. Your own profile stays stored.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_continue": "Continue with these values"
+        }
+      },
       "custom_no_power": {
         "description": "Your meter is not sending its current power. Many meters only send it after you enter a PIN. Enter the PIN first and detect the meter again. A profile you create now never reads the power, not even after the PIN; you would have to edit it.",
         "menu_options": {
@@ -213,11 +220,23 @@
           "model": "For example manufacturer and model from the type plate. It appears as the device model.",
           "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
         }
+      },
+      "custom_edit_direction": {
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nThe device reads the direction separately; the power shown here never has a minus. Keep the power selected: without it the profile loses the direction. If you select the power again later, it has no minus while you feed in.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "data": {
+          "model": "Name of the meter",
+          "values": "Values"
+        },
+        "data_description": {
+          "model": "For example manufacturer and model from the type plate. It appears as the device model.",
+          "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
+        }
       }
     },
     "error": {
       "api_unsupported": "The firmware of the device does not support Home Assistant yet. Update the device first.",
       "cannot_connect": "Failed to connect",
+      "invalid_host": "Enter only the IP address or host name, without http:// and without a port",
       "invalid_auth": "The device rejected the setup code",
       "invalid_password": "The device rejected the local password. Upper and lower case count",
       "login_paused": "The device takes no login right now, because one failed before. Wait up to 5 minutes, then try again",
@@ -401,6 +420,13 @@
           "custom_continue": "Continue with these values"
         }
       },
+      "custom_edit_old": {
+        "description": "The latest data from your meter is more than {minutes} min old. Detect the meter again to see its current values. If the device finds a matching model, it continues with that. Your own profile stays stored.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_continue": "Continue with these values"
+        }
+      },
       "custom_no_power": {
         "description": "Your meter is not sending its current power. Many meters only send it after you enter a PIN. Enter the PIN first and detect the meter again. A profile you create now never reads the power, not even after the PIN; you would have to edit it.",
         "menu_options": {
@@ -411,6 +437,17 @@
       },
       "custom_edit_values": {
         "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nDo you feed power into the grid? Then the power must have a minus while you do.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "data": {
+          "model": "Name of the meter",
+          "values": "Values"
+        },
+        "data_description": {
+          "model": "For example manufacturer and model from the type plate. It appears as the device model.",
+          "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
+        }
+      },
+      "custom_edit_direction": {
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nThe device reads the direction separately; the power shown here never has a minus. Keep the power selected: without it the profile loses the direction. If you select the power again later, it has no minus while you feed in.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
         "data": {
           "model": "Name of the meter",
           "values": "Values"
@@ -447,6 +484,7 @@
     },
     "abort": {
       "cannot_connect": "Failed to connect",
+      "wrong_device": "Another gridyard device answers at this address. Home Assistant updates the address once it finds the right device on the network",
       "remove_unsupported": "The firmware of the device cannot remove the meter yet. Install the newest firmware with the firmware update of the device, then try again.",
       "custom_changed": "The device stores another own profile by now. Close this dialog and open it again"
     }

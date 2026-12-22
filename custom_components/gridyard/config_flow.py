@@ -41,6 +41,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+from yarl import URL
 
 from .const import (
     CONF_LOCAL_PASSWORD,
@@ -56,6 +57,7 @@ from .detect import DetectFlowMixin
 from .issues import async_create_no_power_issue
 from .settings import (
     METER_KEY_SELECTOR,
+    add_active_profile,
     meter_key_valid,
     normalize_meter_key,
     profile_encrypted,
@@ -92,6 +94,15 @@ def normalize_setup_code(setup_code: str) -> str:
     """
     code = re.sub(r"[\s-]", "", setup_code.upper())
     return code.replace("O", "0").replace("I", "1").replace("L", "1")
+
+
+def host_valid(host: str) -> bool:
+    """Return if this is a bare host name or IP address, without scheme and port."""
+    try:
+        URL.build(scheme="http", host=host, port=80)
+    except ValueError:
+        return False
+    return True
 
 
 def device_title(device_id: str) -> str:
@@ -144,10 +155,19 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Ask for the host of the device."""
+        errors = {}
         if user_input is not None:
-            self._host = user_input[CONF_HOST]
-            return await self._async_step_login()
-        return self.async_show_form(step_id="user", data_schema=STEP_USER_DATA_SCHEMA)
+            self._host = user_input[CONF_HOST].strip()
+            if host_valid(self._host):
+                return await self._async_step_login()
+            errors[CONF_HOST] = "invalid_host"
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_USER_DATA_SCHEMA, user_input
+            ),
+            errors=errors,
+        )
 
     async def async_step_zeroconf(
         self, discovery_info: ZeroconfServiceInfo
@@ -288,9 +308,13 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
     ) -> tuple[DeviceInfo | None, dict[str, str]]:
         """Open a session with what the user typed; return device-info or form errors.
 
-        Keep it only if the device took it. A setup code is normalized, a local password
-        goes to the device as typed.
+        Keep it only if the device checked it: with both known, it may have taken the
+        other one by now. A setup code is normalized, a local password goes to the
+        device as typed.
         """
+        if self.source == SOURCE_REAUTH:
+            # Discovery can have updated the address while the form was open.
+            self._host = self._get_reauth_entry().data[CONF_HOST]
         if key == CONF_LOCAL_PASSWORD:
             password, valid = typed, local_password_valid(typed)
         else:
@@ -299,14 +323,15 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
         if not valid:
             # A wrong one would also lock the device for up to 300 s.
             return None, {key: f"invalid_{key}"}
-        known, info = self._passwords, None
+        local = key == CONF_LOCAL_PASSWORD
+        known, checked = self._passwords, False
         self._passwords = {**known, key: password}
         try:
-            info = await self._async_read_device()
+            info, took_local = await self._async_read_device()
+            checked = took_local == local
         except LocalPasswordRequired, SetupCodeRequired:
             raise
         except InvalidAuth:
-            local = key == CONF_LOCAL_PASSWORD
             return None, {"base": "invalid_password" if local else "invalid_auth"}
         except (CannotConnect, ApiUnsupported) as err:
             error = next(name for kind, name in LOGIN_ERRORS if isinstance(err, kind))
@@ -315,7 +340,7 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
             _LOGGER.exception("Unexpected exception")
             return None, {"base": "unknown"}
         finally:
-            if info is None:
+            if not checked:
                 self._passwords = known
         return info, {}
 
@@ -425,13 +450,17 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
         error, self._send_error = self._send_error, None
         return {} if error is None else {"base": error}
 
-    async def _async_read_device(self) -> DeviceInfo:
-        """Read device-info, and for a new device without profile the catalog."""
+    async def _async_read_device(self) -> tuple[DeviceInfo, bool]:
+        """Read device-info, and for a new device without profile the catalog.
+
+        Also return if the device took the local password, not the setup code.
+        """
         async with self._client() as client:
             info = await client.device_info()
+            local = await client.uses_local_password()
             if self.source != SOURCE_REAUTH and info.profile_id is None:
                 await self._async_read_catalog(client)
-        return info
+        return info, local
 
     async def _async_send(self) -> None:
         async with self._client() as client:
@@ -480,9 +509,14 @@ class GridyardOptionsFlow(CustomFlowMixin, DetectFlowMixin, OptionsFlowWithReloa
         """Offer detection, the profile list, a custom profile, and removal."""
         coordinator = self.config_entry.runtime_data
         try:
+            state = await coordinator.client.state()
+            if state.device_id != self.config_entry.unique_id:
+                # It can have the same local password; nothing here is meant for it.
+                return self.async_abort(reason="wrong_device")
             await self._async_read_catalog(coordinator.client)
         except GridyardError:
             return self.async_abort(reason="cannot_connect")
+        self._catalog = add_active_profile(self._catalog, coordinator.device)
         self._update_check = self.config_entry.options.get(CONF_UPDATE_CHECK, True)
         menu_options = ["detect", "settings", *self._custom_menu()]
         if self._custom is not None:

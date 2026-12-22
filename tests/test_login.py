@@ -308,6 +308,7 @@ async def test_changed_while_form_open(
     assert result["errors"] == {}
 
     client.device_info.side_effect = None
+    client.uses_local_password.return_value = after is PASSWORD
     result = await send(hass, result, after)
     assert result["data"] == {CONF_HOST: HOST, **after}
 
@@ -376,6 +377,48 @@ async def test_reauth_unreachable(
     assert result["step_id"] == "reauth_password"
 
 
+@pytest.mark.parametrize("asked", [CONF_LOCAL_PASSWORD, CONF_SETUP_CODE])
+async def test_reauth_unchecked_not_stored(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    client: AsyncMock,
+    asked: str,
+) -> None:
+    """Test what the user typed is dropped if the device took the other one by now."""
+    mock_config_entry.add_to_hass(hass)
+    data = {CONF_HOST: HOST, **CODE, **PASSWORD}
+    hass.config_entries.async_update_entry(mock_config_entry, data=data)
+    client.uses_local_password.return_value = asked == CONF_LOCAL_PASSWORD
+    result = await mock_config_entry.start_reauth_flow(hass)
+    client.uses_local_password.return_value = asked != CONF_LOCAL_PASSWORD
+
+    result = await send(hass, result, {asked: "0123456789AB"})
+
+    assert result["reason"] == "reauth_successful"
+    assert mock_config_entry.data == data
+
+
+async def test_reauth_new_address(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, client: AsyncMock
+) -> None:
+    """Test the login goes to the address that discovery found with the form open."""
+    mock_config_entry.add_to_hass(hass)
+    result = await mock_config_entry.start_reauth_flow(hass)
+    host = "192.0.2.11"
+    hass.config_entries.async_update_entry(
+        mock_config_entry, data={CONF_HOST: host, **CODE}
+    )
+
+    result = await send(hass, result, CODE)
+
+    assert result["reason"] == "reauth_successful"
+    assert [call.args[1] for call in client.client_class.call_args_list] == [
+        HOST,
+        host,
+        host,
+    ]
+
+
 async def test_reauth_other_device_same_password(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, client: AsyncMock
 ) -> None:
@@ -426,6 +469,13 @@ async def test_other_device_at_address(  # noqa: PLR0913
     assert HOST not in caplog.text
     assert other not in caplog.text
     assert not asks_for_code(hass)
+
+    if running:
+        # The options would change the meter of the other device.
+        options = hass.config_entries.options
+        result = await options.async_init(mock_config_entry.entry_id)
+        assert result["reason"] == "wrong_device"
+        client.profiles.assert_not_called()
 
     client.device_info.return_value, client.state.return_value = own_info, own_state
     client.state.reset_mock()

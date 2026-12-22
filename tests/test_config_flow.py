@@ -33,6 +33,7 @@ from homeassistant.data_entry_flow import (
     FlowResultType,
 )
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_capture_events,
@@ -90,6 +91,26 @@ async def test_user_flow(
 
 
 @pytest.mark.parametrize(
+    "typed", ["http://192.0.2.10/", "192.0.2.10:80", "192.0.2.10/", " "]
+)
+async def test_user_flow_invalid_host(
+    hass: HomeAssistant, mock_gridyard_client: AsyncMock, typed: str
+) -> None:
+    """Test an address copied from the browser is an error of the form."""
+    flow = hass.config_entries.flow
+    result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+
+    result = await flow.async_configure(result["flow_id"], {CONF_HOST: typed})
+    assert result["step_id"] == "user"
+    assert result["errors"] == {CONF_HOST: "invalid_host"}
+    mock_gridyard_client.client_class.assert_not_called()
+
+    result = await flow.async_configure(result["flow_id"], {CONF_HOST: f" {HOST} "})
+    assert result["step_id"] == "setup_code"
+    assert mock_gridyard_client.client_class.call_args.args[1] == HOST
+
+
+@pytest.mark.parametrize(
     ("side_effect", "error"),
     [
         (CannotConnect("refused"), "cannot_connect"),
@@ -122,6 +143,18 @@ async def test_user_flow_errors(
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+@pytest.mark.parametrize(
+    "key", ["config.error.invalid_host", "options.abort.wrong_device"]
+)
+async def test_texts(hass: HomeAssistant, language: str, key: str) -> None:
+    """Test errors that Home Assistant would otherwise show by their key."""
+    section = key.partition(".")[0]
+    texts = await async_get_translations(hass, language, section, {DOMAIN})
+
+    assert texts[f"component.{DOMAIN}.{key}"]
 
 
 async def test_user_flow_invalid_setup_code(

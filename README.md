@@ -206,7 +206,10 @@ in the options and during setup. The device must have received the meter once, s
 - The device stores one own profile. It stays when you choose another meter and is then first in the list. Creating
   another one replaces it.
 - **Edit your own meter profile** changes its name and values. Everything else stays as it is, also values that the
-  meter does not send at the moment.
+  meter does not send at the moment. If the device stores another own profile by then, for example from the app, the
+  dialog says so and overwrites nothing.
+- For a profile that reads the direction separately, the dialog shows the power without a minus. Keep the power
+  selected, or the profile loses the direction.
 - Only values whose code has a clear meaning (OBIS standard) can be chosen; the form lists the others. If your meter
   sends none, [report its codes](https://github.com/Gridyard/home-assistant/issues). The page is public, so leave out
   the readings if you want to keep them private.
@@ -247,11 +250,11 @@ Switch the check off in the options of the integration; then no request goes to 
 
 - The integration and the device talk over an encrypted session (ESP-IDF Security 2) that needs the setup code
   or, if one is set, the local password of the device. Without it, nobody in your network can read or change the device.
-- The setup code on the label is permanent and cannot be changed. Newer firmware can have its own local password
-  instead; the setup code then no longer opens the local connection. Home Assistant cannot set it, but asks for it as
-  soon as the device takes nothing else. Anyone who knows it, for example a flatmate or a
+- The setup code on the label is permanent and cannot be changed. Anyone who knows it, for example a flatmate or a
   previous owner, can read the values and change the meter profile from inside your Wi-Fi. Keep the label private.
-  If you give the device away or get it second-hand, factory reset it and put it on a Wi-Fi the previous owner
+- Newer firmware can have its own local password instead; the setup code then no longer opens the local connection.
+  Home Assistant cannot set this password, but asks for it as soon as the device takes nothing else.
+- If you give the device away or get it second-hand, factory reset it and put it on a Wi-Fi the previous owner
   cannot reach.
 - Home Assistant stores the host, the setup code and the local password in plain text in its configuration directory
   (`.storage/core.config_entries`), like the credentials of other integrations. Anyone who can read that directory
@@ -264,6 +267,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 | Problem | What to do |
 | --- | --- |
 | The device is not found | Discovery uses mDNS, which does not cross VLANs or subnets. Add the integration by hand with the IP address of the device, and give the device a fixed address in your router |
+| *Enter only the IP address or host name* | Leave out `http://`, a port such as `:80` and anything after the address |
 | *The device rejected the setup code* | Check the code on the label: 12 characters, no I, L, O or U. Home Assistant asks again for a code that worked before only after five rejections in a row |
 | *The device rejected the local password* | Enter the password that was set on the device, not the code from the label; upper and lower case count. If nobody knows it, factory reset the device: the setup code then works again, and you set up Wi-Fi and meter anew |
 | *Another gridyard device answers at the address of this entry* | The router gave the address to another device. Home Assistant updates the address once it finds the right device; if it does not, give each device a fixed address in your router |

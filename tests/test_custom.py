@@ -27,6 +27,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.gridyard.const import (
@@ -242,7 +243,8 @@ async def test_store_in_options(
                 {"quantity": "energy_import", "required": True, "obis": "1-0:1.8.0"},
                 {"quantity": "power", "obis": "1-0:16.7.0"},
             ],
-        }
+        },
+        replaces=None,
     )
     entry = options.entry
     assert entry.state is ConfigEntryState.LOADED
@@ -565,7 +567,7 @@ async def test_edit_loses_nothing(
     assert "custom_edit" in result["menu_options"]
 
     result = await flow.choose("custom_edit")
-    assert result["step_id"] == "custom_edit_values"
+    assert result["step_id"] == "custom_edit_direction"
     preset = suggested(result)
     assert preset == {CONF_MODEL: "Keller", CONF_VALUES: [IMPORT, POWER, "newer-0-2"]}
     stored.profile_definition.assert_awaited_once_with(CUSTOM.id)
@@ -579,7 +581,8 @@ async def test_edit_loses_nothing(
             **READING,
             "model": "Garage",
             "values": [value.to_json() for value in STORED.values],
-        }
+        },
+        replaces=CUSTOM.id,
     )
 
 
@@ -627,15 +630,48 @@ async def test_edit_other_meter(flow: Options, stored: AsyncMock) -> None:
 
 
 async def test_edit_old_telegram(flow: Options, stored: AsyncMock) -> None:
-    """Test the age counts on top of the interval, and going on returns to the edit."""
+    """Test the age counts on top of the interval, and going on returns to the edit.
+
+    The step is not that of a new profile: a detection can select another profile.
+    """
     stored.telegram.return_value = replace(TELEGRAM, age_ms=360_000)
     await flow.open()
 
     result = await flow.choose("custom_edit")
-    assert result["step_id"] == "custom_old"
+    assert result["step_id"] == "custom_edit_old"
     assert result["description_placeholders"] == {"minutes": "6"}
 
     result = await flow.choose("custom_continue")
+    assert result["step_id"] == "custom_edit_direction"
+
+
+@pytest.mark.parametrize("section", ["config", "options"])
+@pytest.mark.parametrize(
+    ("language", "step", "hint"),
+    [
+        ("de", "custom_edit_old", "Dein eigenes Profil bleibt gespeichert"),
+        ("en", "custom_edit_old", "Your own profile stays stored"),
+        ("de", "custom_edit_direction", "die Leistung immer ohne Minus"),
+        ("en", "custom_edit_direction", "never has a minus"),
+    ],
+)
+async def test_edit_hints(
+    hass: HomeAssistant, section: str, language: str, step: str, hint: str
+) -> None:
+    """Test the steps of an edit have a text that says what differs."""
+    texts = await async_get_translations(hass, language, section, {DOMAIN})
+
+    assert hint in texts[f"component.{DOMAIN}.{section}.step.{step}.description"]
+
+
+async def test_edit_without_direction_bit(flow: Options, stored: AsyncMock) -> None:
+    """Test only a profile with the bit gets the form that explains the direction."""
+    reading = {key: value for key, value in READING.items() if key != "quirks"}
+    stored.profile_definition.return_value = replace(STORED, reading=reading)
+    await flow.open()
+
+    result = await flow.choose("custom_edit")
+
     assert result["step_id"] == "custom_edit_values"
 
 
@@ -648,9 +684,23 @@ async def test_edit_error(flow: Options, stored: AsyncMock) -> None:
 
     result = await flow.after_progress(await flow.send(typed))
 
-    assert result["step_id"] == "custom_edit_values"
+    assert result["step_id"] == "custom_edit_direction"
     assert result["errors"] == {"base": "busy"}
     assert suggested(result) == typed
+
+
+async def test_edit_changed_meanwhile(flow: Options, stored: AsyncMock) -> None:
+    """Test an edit does not overwrite a profile that the app stored meanwhile."""
+    stored.set_custom_profile.side_effect = CustomProfileChanged("custom-profile")
+    await flow.open()
+    await flow.choose("custom_edit")
+
+    typed = {CONF_MODEL: "Garage", CONF_VALUES: [IMPORT]}
+    result = await flow.after_progress(await flow.send(typed))
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "custom_changed"
+    assert stored.set_custom_profile.await_args.kwargs == {"replaces": CUSTOM.id}
 
 
 @pytest.mark.parametrize(
@@ -705,6 +755,28 @@ async def test_custom_profile_not_readable(
     assert not {"custom", "custom_edit"} & set(result["menu_options"])
     assert "Cannot read the custom profile of the device: CannotConnect" in caplog.text
     assert HOST not in caplog.text
+
+
+async def test_active_profile_not_readable(options: Options, client: AsyncMock) -> None:
+    """Test the settings can be saved if only reading the active profile fails."""
+    client.device_info.return_value = replace(
+        client.device_info.return_value, profile_id=CUSTOM.id, model=CUSTOM.model
+    )
+    client.state.return_value = replace(client.state.return_value, profile_id=CUSTOM.id)
+    client.custom_profile.side_effect = CannotConnect("refused")
+    await options.open()
+
+    result = await options.choose("settings")
+    assert choices(result, CONF_PROFILE)[0] == {
+        "value": CUSTOM.id,
+        "label": f"Keller ({CUSTOM.id})",
+    }
+    assert suggested(result)[CONF_PROFILE] == CUSTOM.id
+    result = await options.send({CONF_PROFILE: CUSTOM.id, CONF_UPDATE_CHECK: False})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {CONF_UPDATE_CHECK: False}
+    client.set_profile.assert_not_called()
 
 
 async def test_stored_profile_in_list(
@@ -816,7 +888,7 @@ async def test_closed_by_user(
     """Test closing the dialog while the device restarts leaves the entry working."""
     release = asyncio.Event()
 
-    async def store(_definition: dict[str, Any]) -> CustomProfile:
+    async def store(_definition: dict[str, Any], **_: str | None) -> CustomProfile:
         await release.wait()
         return CUSTOM
 

@@ -1,6 +1,7 @@
 """Meter profile and meter key: form fields, input checks and sending to the device."""
 
 import re
+from dataclasses import replace
 
 import probatio
 from gridyard import (
@@ -9,8 +10,10 @@ from gridyard import (
     ConfigConflict,
     ConfigInvalid,
     CustomProfileChanged,
+    DeviceInfo,
     GridyardClient,
     GridyardError,
+    Profile,
     ProfileUnknown,
     SessionLost,
 )
@@ -67,6 +70,19 @@ def profile_schema(catalog: Catalog, field: str) -> probatio.Schema:
 def profile_in_catalog(catalog: Catalog, profile_id: str) -> bool:
     """Return if the profile is in the catalog of the device."""
     return any(profile.id == profile_id for profile in catalog.profiles)
+
+
+def add_active_profile(catalog: Catalog, device: DeviceInfo) -> Catalog:
+    """Return the catalog with the active profile, also if it is not in there.
+
+    The custom profile is missing if only reading that failed. The form presets the
+    active profile, so without it even the other settings could not be saved.
+    """
+    profile_id = device.profile_id
+    if profile_id is None or profile_in_catalog(catalog, profile_id):
+        return catalog
+    active = Profile(profile_id, device.model or profile_id, rev=1, encrypted=False)
+    return replace(catalog, profiles=(active, *catalog.profiles))
 
 
 def profile_encrypted(catalog: Catalog, profile_id: str) -> bool:
