@@ -57,8 +57,8 @@ gridyard account, and Home Assistant reads the same values locally.
   *Wi-Fi network* and *Wi-Fi signal* (disabled by default). *Wi-Fi network* is the name of the Wi-Fi stored on the
   device, read on setup; it stays unknown without one and with firmware that does not report it.
 - **Firmware update** entity, see [Firmware updates](#firmware-updates).
-- **Diagnostics download** without host, setup code, meter key or readings; the device ID is shortened. It contains
-  the Wi-Fi name; the log never does.
+- **Diagnostics download** without host, setup code, meter key, readings or the name of an own meter profile; the
+  device ID is shortened. It contains the Wi-Fi name; the log never does.
 
 Home Assistant reads the device every 5 seconds. When the meter delivers no usable data, the value sensors become
 unavailable; the diagnostic sensors say why.
@@ -175,7 +175,8 @@ Under **Configure** on the integration entry you can:
   If the meter it finds is the one it already reads, nothing changes.
 - **Choose meter and settings:** change the meter profile, set a new meter key and switch the firmware update check
   on or off.
-- **Create your own meter profile**, for a meter that is not in the list; see [below](#your-own-meter-profile).
+- **Create your own meter profile**, for a meter that is not in the list, or **edit** the stored one; see
+  [below](#your-own-meter-profile).
 - **Delete your own meter profile**, if the device stores one. If the device reads with it, it stops reading the
   meter until you choose a meter again.
 - **Remove meter:** the device restarts without profile and stops reading the meter; the meter sensors stay
@@ -189,18 +190,27 @@ sensors follow the new meter. While the options dialog of the device is open, it
 
 ### Your own meter profile
 
-If the detection receives your meter but does not know the model, you can create a profile without new firmware, in
-the options and during setup. The device must have received the meter once, so run the detection first.
+If the detection receives your meter but does not find a profile that fits, you can create one without new firmware,
+in the options and during setup. The device must have received the meter once, so run the detection first.
 
-1. Home Assistant shows the values the meter sends, with their current reading and code, such as
-   *Power L1: 150 W (1-0:36.7.0)*. Compare them with the display of the meter and choose up to 16.
-2. Enter a name for the meter. The device stores the profile, restarts and reads with it; each value gets a sensor.
+1. If your meter hides its power until you enter a PIN, enter the PIN first and detect the meter again. A profile
+   created without power never reads it, not even after the PIN. The dialog tells you if the power is missing.
+2. Home Assistant shows the values the meter sends, with their reading and code, such as
+   *Power L1: 150 W (1-0:36.7.0)*. Compare them with the display of the meter and choose up to 16. If the data is
+   more than a minute old, the dialog says so and offers to detect the meter again.
+3. Do you feed power into the grid? Then the power must have a minus while you do. Some meters send the direction
+   separately; a profile created here cannot read that yet, so its power would be wrong while you feed in.
+4. Enter a name for the meter. The device stores the profile, restarts and reads with it; each value gets a sensor.
 
 - The device stores one own profile. It stays when you choose another meter and is then first in the list. Creating
-  it again starts with the values it reads now.
-- Only values whose code has a clear meaning (OBIS standard) can be chosen; the form lists the others.
+  another one replaces it.
+- **Edit your own meter profile** changes its name and values. Everything else stays as it is, also values that the
+  meter does not send at the moment.
+- Only values whose code has a clear meaning (OBIS standard) can be chosen; the form lists the others. If your meter
+  sends none, [report its codes](https://github.com/Gridyard/home-assistant/issues). The page is public, so leave out
+  the readings if you want to keep them private.
 - The device listens at 9600 baud during the detection, so a meter that sends at another speed is not received.
-  Meters with M-Bus or a Kamstrup interface need a profile from the list.
+  Meters with M-Bus or a Kamstrup interface only work with a profile from the list.
 - This needs firmware that supports it; with older firmware the menu entry is missing.
 
 ### Repairs

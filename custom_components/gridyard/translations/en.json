@@ -55,6 +55,7 @@
         "menu_options": {
           "detect": "Detect meter automatically",
           "profile": "Choose meter from the list",
+          "custom_edit": "Edit your own meter profile",
           "custom": "Create your own meter profile"
         }
       },
@@ -101,7 +102,9 @@
         "description": "The device did not finish the detection: the values were not plausible, the time ran out or the reception was disturbed.",
         "menu_options": {
           "detect": "Try again",
-          "profile": "Choose meter from the list"
+          "profile": "Choose meter from the list",
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile"
         }
       },
       "detect_cancelled": {
@@ -128,26 +131,62 @@
       "detect_unknown": {
         "description": "The device receives data from your meter, but does not know this model yet. Create your own profile from the values the meter sends, or choose your meter from the list.",
         "menu_options": {
+          "custom_edit": "Edit your own meter profile",
           "custom": "Create your own meter profile",
           "profile": "Choose meter from the list"
         }
       },
       "custom_no_telegram": {
-        "description": "The device has not received any data from your meter yet. Let it detect the meter first: it listens to the meter and often finds the matching profile. If not, you can create your own afterwards.",
+        "description": "The device has not received any data from your meter that a profile could use. Let it detect the meter first: it listens to the meter and often finds the matching profile. If not, you can create your own afterwards.\n\nMeters with an M-Bus or Kamstrup interface only work with a profile from the list.",
         "menu_options": {
           "detect": "Detect meter automatically",
           "profile": "Choose meter from the list"
         }
       },
       "custom_no_values": {
-        "description": "The meter sends data, but no value whose meaning is clear. Choose your meter from the list, or write to us with the codes below.\n\n{codes}",
+        "description": "The meter sends data, but no value whose meaning is clear. Choose your meter from the list, or [report the codes]({issue_url}) so that we can add it. The page is public; leave out the readings if you want to keep them private.\n\n{codes}",
         "menu_options": {
           "detect": "Detect again",
           "profile": "Choose meter from the list"
         }
       },
       "custom_values": {
-        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one own profile; a new one replaces it.\n\nThe meter also sends these codes, which cannot be read this way:\n\n{codes}",
+        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one own profile; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "data": {
+          "model": "Name of the meter",
+          "values": "Values"
+        },
+        "data_description": {
+          "model": "For example manufacturer and model from the type plate. It appears as the device model.",
+          "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
+        }
+      },
+      "detect_ambiguous": {
+        "description": "Several meter models match the data of your meter.",
+        "menu_options": {
+          "detect_choose": "Choose one of the matching models",
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile",
+          "profile": "Choose meter from the list"
+        }
+      },
+      "custom_old": {
+        "description": "The latest data from your meter is more than {minutes} min old. Detect the meter again to see its current values.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_continue": "Continue with these values"
+        }
+      },
+      "custom_no_power": {
+        "description": "Your meter is not sending its current power. Many meters only send it after you enter a PIN. Enter the PIN first and detect the meter again. A profile you create now never reads the power, not even after the PIN; you would have to edit it.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_values": "Create without power",
+          "profile": "Choose meter from the list"
+        }
+      },
+      "custom_edit_values": {
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nDo you feed power into the grid? Then the power must have a minus while you do.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
         "data": {
           "model": "Name of the meter",
           "values": "Values"
@@ -173,7 +212,7 @@
       "unknown_meter": "The device receives a signal, but does not know this meter model yet. Choose your meter from the list",
       "detect_unsupported": "The firmware of the device cannot detect meters yet. Update the firmware, or choose your meter from the list",
       "wrong_meter_key": "The meter still cannot be read with this key. Check the key",
-      "invalid_model": "Enter a name of at most 100 characters, without quotation marks or backslashes",
+      "invalid_model": "Enter a name of at most 100 characters; umlauts and symbols count more than once. Quotation marks, backslashes and meter keys are not allowed",
       "no_values": "Choose at least one value",
       "too_many_values": "The device reads at most 16 values",
       "custom_rejected": "The device does not accept this profile. Choose fewer values and try again",
@@ -184,7 +223,8 @@
       "api_unsupported": "The firmware of the device does not support Home Assistant yet. Update the device first.",
       "reauth_successful": "The setup code was updated",
       "wrong_device": "This setup code belongs to another device",
-      "invalid_discovery_info": "The device announced itself without an ID"
+      "invalid_discovery_info": "The device announced itself without an ID",
+      "custom_changed": "The device stores another own profile by now. Close this dialog and open it again"
     },
     "progress": {
       "send_settings": "The device restarts with the new settings. This takes up to a minute.",
@@ -198,6 +238,7 @@
         "menu_options": {
           "detect": "Detect meter automatically",
           "settings": "Choose meter and settings",
+          "custom_edit": "Edit your own meter profile",
           "custom": "Create your own meter profile",
           "custom_delete": "Delete your own meter profile",
           "remove": "Remove meter"
@@ -262,7 +303,9 @@
         "description": "The device did not finish the detection: the values were not plausible, the time ran out or the reception was disturbed.",
         "menu_options": {
           "detect": "Try again",
-          "settings": "Choose meter from the list"
+          "settings": "Choose meter from the list",
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile"
         }
       },
       "detect_cancelled": {
@@ -289,26 +332,27 @@
       "detect_unknown": {
         "description": "The device receives data from your meter, but does not know this model yet. Create your own profile from the values the meter sends, or choose your meter from the list.",
         "menu_options": {
+          "custom_edit": "Edit your own meter profile",
           "custom": "Create your own meter profile",
           "settings": "Choose meter from the list"
         }
       },
       "custom_no_telegram": {
-        "description": "The device has not received any data from your meter yet. Let it detect the meter first: it listens to the meter and often finds the matching profile. If not, you can create your own afterwards.",
+        "description": "The device has not received any data from your meter that a profile could use. Let it detect the meter first: it listens to the meter and often finds the matching profile. If not, you can create your own afterwards.\n\nMeters with an M-Bus or Kamstrup interface only work with a profile from the list.",
         "menu_options": {
           "detect": "Detect meter automatically",
           "settings": "Choose meter from the list"
         }
       },
       "custom_no_values": {
-        "description": "The meter sends data, but no value whose meaning is clear. Choose your meter from the list, or write to us with the codes below.\n\n{codes}",
+        "description": "The meter sends data, but no value whose meaning is clear. Choose your meter from the list, or [report the codes]({issue_url}) so that we can add it. The page is public; leave out the readings if you want to keep them private.\n\n{codes}",
         "menu_options": {
           "detect": "Detect again",
           "settings": "Choose meter from the list"
         }
       },
       "custom_values": {
-        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one own profile; a new one replaces it.\n\nThe meter also sends these codes, which cannot be read this way:\n\n{codes}",
+        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one own profile; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
         "data": {
           "model": "Name of the meter",
           "values": "Values"
@@ -320,6 +364,41 @@
       },
       "custom_delete": {
         "description": "Delete the profile {model} from the device? If the device reads with it, it restarts and stops reading the meter until you choose a meter again."
+      },
+      "detect_ambiguous": {
+        "description": "Several meter models match the data of your meter.",
+        "menu_options": {
+          "detect_choose": "Choose one of the matching models",
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile",
+          "settings": "Choose meter from the list"
+        }
+      },
+      "custom_old": {
+        "description": "The latest data from your meter is more than {minutes} min old. Detect the meter again to see its current values.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_continue": "Continue with these values"
+        }
+      },
+      "custom_no_power": {
+        "description": "Your meter is not sending its current power. Many meters only send it after you enter a PIN. Enter the PIN first and detect the meter again. A profile you create now never reads the power, not even after the PIN; you would have to edit it.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_values": "Create without power",
+          "settings": "Choose meter from the list"
+        }
+      },
+      "custom_edit_values": {
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nDo you feed power into the grid? Then the power must have a minus while you do.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "data": {
+          "model": "Name of the meter",
+          "values": "Values"
+        },
+        "data_description": {
+          "model": "For example manufacturer and model from the type plate. It appears as the device model.",
+          "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
+        }
       }
     },
     "progress": {
@@ -339,15 +418,17 @@
       "unknown_meter": "The device receives a signal, but does not know this meter model yet. Choose your meter from the list",
       "detect_unsupported": "The firmware of the device cannot detect meters yet. Update the firmware, or choose your meter from the list",
       "wrong_meter_key": "The meter still cannot be read with this key. Check the key",
-      "invalid_model": "Enter a name of at most 100 characters, without quotation marks or backslashes",
+      "invalid_model": "Enter a name of at most 100 characters; umlauts and symbols count more than once. Quotation marks, backslashes and meter keys are not allowed",
       "no_values": "Choose at least one value",
       "too_many_values": "The device reads at most 16 values",
       "custom_rejected": "The device does not accept this profile. Choose fewer values and try again",
-      "busy": "The device is busy with a firmware update. Try again in a few minutes"
+      "busy": "The device is busy with a firmware update. Try again in a few minutes",
+      "custom_changed": "The device stores another own profile by now. Close this dialog and open it again"
     },
     "abort": {
       "cannot_connect": "Failed to connect",
-      "remove_unsupported": "The firmware of the device cannot remove the meter yet. Install the newest firmware with the firmware update of the device, then try again."
+      "remove_unsupported": "The firmware of the device cannot remove the meter yet. Install the newest firmware with the firmware update of the device, then try again.",
+      "custom_changed": "The device stores another own profile by now. Close this dialog and open it again"
     }
   },
   "entity": {

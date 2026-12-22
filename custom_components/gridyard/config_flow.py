@@ -21,7 +21,6 @@ from gridyard import (
     GridyardError,
     InvalidAuth,
     LoginPaused,
-    ProfileValues,
 )
 from homeassistant.config_entries import (
     ConfigFlow,
@@ -236,10 +235,10 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Offer the detection first, the profile list second, a custom one last."""
-        menu_options = ["detect", "profile"]
-        if self._custom_supported:
-            menu_options.append("custom")
-        return self.async_show_menu(step_id="meter", menu_options=menu_options)
+        return self.async_show_menu(
+            step_id="meter",
+            menu_options=["detect", "profile", *self._custom_menu()],
+        )
 
     async def _async_step_list(self) -> ConfigFlowResult:
         return await self.async_step_profile()
@@ -392,9 +391,7 @@ class GridyardOptionsFlow(CustomFlowMixin, DetectFlowMixin, OptionsFlowWithReloa
         except GridyardError:
             return self.async_abort(reason="cannot_connect")
         self._update_check = self.config_entry.options.get(CONF_UPDATE_CHECK, True)
-        menu_options = ["detect", "settings"]
-        if self._custom_supported:
-            menu_options.append("custom")
+        menu_options = ["detect", "settings", *self._custom_menu()]
         if self._custom is not None:
             menu_options.append("custom_delete")
         if coordinator.data.profile_id is not None:
@@ -442,9 +439,6 @@ class GridyardOptionsFlow(CustomFlowMixin, DetectFlowMixin, OptionsFlowWithReloa
 
     async def _async_step_list(self) -> ConfigFlowResult:
         return await self.async_step_settings()
-
-    def _active_values(self) -> ProfileValues | None:
-        return self.config_entry.runtime_data.profile_values
 
     def _detect_device(self) -> tuple[str, str]:
         return str(self.config_entry.unique_id), self.config_entry.title
@@ -537,7 +531,8 @@ class GridyardOptionsFlow(CustomFlowMixin, DetectFlowMixin, OptionsFlowWithReloa
         coordinator = self.config_entry.runtime_data
         if self._send_task is None:
             self._send_task = self.hass.async_create_task(
-                coordinator.client.delete_custom_profile(), eager_start=False
+                coordinator.client.delete_custom_profile(self._custom.id),
+                eager_start=False,
             )
         if not self._send_task.done():
             return self.async_show_progress(

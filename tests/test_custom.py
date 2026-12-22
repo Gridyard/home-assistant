@@ -12,8 +12,11 @@ from gridyard import (
     ConfigConflict,
     ConfigInvalid,
     CustomProfile,
+    CustomProfileChanged,
     DetectResult,
     GridyardError,
+    ProfileDefinition,
+    ProfileUnknown,
     ProfileValue,
     ProfileValues,
     Telegram,
@@ -34,13 +37,16 @@ from custom_components.gridyard.const import (
     CONF_UPDATE_CHECK,
     CONF_VALUES,
     DOMAIN,
+    ISSUE_URL,
 )
 
 from . import setup_integration
 from .conftest import HOST, SETUP_CODE, detect_result, make_config_entry
 
 CUSTOM = CustomProfile("custom-7f4a2e00af0915a5", "Keller")
-IMPORT, POWER, POWER_L1 = "1-0:1.8.0", "1-0:16.7.0", "1-0:36.7.0"
+# Values in the form: quantity, tariff and phase.
+IMPORT, IMPORT_T1 = "energy_import-0-0", "energy_import-1-0"
+POWER, POWER_L1, POWER_L2 = "power-0-0", "power-0-1", "power-0-2"
 
 
 def code(obis: str | None, unit: str | None, value: str) -> TelegramCode:
@@ -49,16 +55,17 @@ def code(obis: str | None, unit: str | None, value: str) -> TelegramCode:
 
 
 TELEGRAM = Telegram(
+    age_ms=5000,
     family="sml",
     serial={"baud": 9600, "format": "8N1"},
     request=None,
     encrypted=False,
     truncated=False,
     codes=(
-        code(IMPORT, "Wh", "12345678.9"),
+        code("1-0:1.8.0", "Wh", "12345678.9"),
         code("1-0:1.8.1", "Wh", "1000"),
-        code(POWER, "W", "-432.1"),
-        code(POWER_L1, "W", "150"),
+        code("1-0:16.7.0", "W", "-432.1"),
+        code("1-0:36.7.0", "W", "150"),
         code("1-0:1.6.0", "W", "7000"),
     ),
 )
@@ -190,11 +197,11 @@ async def test_values_form(flow: Options) -> None:
     assert result["step_id"] == "custom_values"
     assert choices(result, CONF_VALUES) == [
         {"value": IMPORT, "label": "Energy import: 12345.6789 kWh (1-0:1.8.0)"},
-        {"value": "1-0:1.8.1", "label": "Energy import tariff 1: 1 kWh (1-0:1.8.1)"},
+        {"value": IMPORT_T1, "label": "Energy import tariff 1: 1 kWh (1-0:1.8.1)"},
         {"value": POWER, "label": "Power: -432.1 W (1-0:16.7.0)"},
         {"value": POWER_L1, "label": "Power L1: 150 W (1-0:36.7.0)"},
     ]
-    assert suggested(result) == {CONF_VALUES: [IMPORT, "1-0:1.8.1", POWER, POWER_L1]}
+    assert suggested(result) == {CONF_VALUES: [IMPORT, IMPORT_T1, POWER, POWER_L1]}
     assert result["description_placeholders"] == {"codes": "- 1-0:1.6.0: 7000 W"}
 
 
@@ -232,8 +239,8 @@ async def test_store_in_options(
             "family": "sml",
             "serial": {"baud": 9600, "format": "8N1"},
             "values": [
-                {"quantity": "energy_import", "required": True, "obis": IMPORT},
-                {"quantity": "power", "obis": POWER},
+                {"quantity": "energy_import", "required": True, "obis": "1-0:1.8.0"},
+                {"quantity": "power", "obis": "1-0:16.7.0"},
             ],
         }
     )
@@ -268,6 +275,41 @@ async def test_store_in_setup(
     assert result["title"] == "SM-6789AB"
     client.set_custom_profile.assert_awaited_once()
     client.set_profile.assert_not_called()
+
+
+@pytest.mark.parametrize("outcome", ["ambiguous", "failed"])
+async def test_custom_after_other_results(
+    flow: Options, client: AsyncMock, outcome: str
+) -> None:
+    """Test an unclear detection leads to a custom profile as well as to a retry."""
+    status = detect_result(
+        DetectResult(outcome), candidates=("sml-ebz-dd3", "iec-apator-12ec3")
+    )
+    client.wait_for_detect.side_effect = [status]
+    await flow.open()
+
+    result = await flow.choose("detect")
+    assert result["step_id"] == f"detect_{outcome}"
+    assert "custom" in result["menu_options"]
+    assert {"detect", "detect_choose"} & set(result["menu_options"])
+
+    result = await flow.choose("custom")
+    assert result["step_id"] == "custom_values"
+
+
+async def test_ambiguous_candidates(flow: Options, client: AsyncMock) -> None:
+    """Test the candidates of the detection can still be chosen."""
+    candidates = ("sml-ebz-dd3", "iec-apator-12ec3")
+    status = detect_result(DetectResult.AMBIGUOUS, candidates=candidates)
+    client.wait_for_detect.side_effect = [status]
+    await flow.open()
+    await flow.choose("detect")
+
+    result = await flow.choose("detect_choose")
+    assert result["step_id"] == "detect_choose"
+    assert [choice["value"] for choice in choices(result, CONF_PROFILE)] == [
+        *candidates
+    ]
 
 
 async def test_unknown_meter_older_firmware(flow: Options, client: AsyncMock) -> None:
@@ -322,7 +364,8 @@ async def test_no_clear_values(flow: Options, client: AsyncMock) -> None:
 
     assert result["step_id"] == "custom_no_values"
     assert result["description_placeholders"] == {
-        "codes": "- #1: 5\n- 1-0:1.6.0: 7000 W"
+        "codes": "- #1: 5\n- 1-0:1.6.0: 7000 W",
+        "issue_url": ISSUE_URL,
     }
 
 
@@ -339,6 +382,7 @@ async def test_read_error(flow: Options, client: AsyncMock) -> None:
 def many_values() -> Telegram:
     """Return a telegram with 18 clear values, more than a profile takes."""
     codes = [code(f"1-0:{c}.8.{e}", "Wh", "1") for c in (1, 2) for e in range(9)]
+    codes = [code("1-0:16.7.0", "W", "1"), *codes[:17]]
     return replace(TELEGRAM, codes=tuple(codes))
 
 
@@ -360,15 +404,19 @@ async def test_input_errors(flow: Options, client: AsyncMock) -> None:
     result = await flow.choose("custom")
     every_code = [choice["value"] for choice in choices(result, CONF_VALUES)]
 
-    result = await flow.send({CONF_MODEL: "  ", CONF_VALUES: []})
-    assert result["errors"] == {CONF_MODEL: "invalid_model", CONF_VALUES: "no_values"}
+    for model in ("  ", "ä" * 51, 'Zähler "Keller"'):
+        result = await flow.send({CONF_MODEL: model, CONF_VALUES: []})
+        assert result["errors"] == {
+            CONF_MODEL: "invalid_model",
+            CONF_VALUES: "no_values",
+        }
 
     result = await flow.send({CONF_MODEL: "Keller", CONF_VALUES: every_code})
     assert result["errors"] == {CONF_VALUES: "too_many_values"}
     assert suggested(result) == {CONF_MODEL: "Keller", CONF_VALUES: every_code}
 
     with pytest.raises(InvalidData):
-        await flow.send({CONF_MODEL: "Keller", CONF_VALUES: ["1-0:1.6.0"]})
+        await flow.send({CONF_MODEL: "Keller", CONF_VALUES: ["power-0-3"]})
     client.set_custom_profile.assert_not_called()
 
 
@@ -409,24 +457,254 @@ async def test_store_errors(
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
-@pytest.mark.parametrize("active", [True, False])
-async def test_edit(options: Options, client: AsyncMock, *, active: bool) -> None:
-    """Test the stored profile presets its name, and its values while it is active."""
+async def test_old_telegram(flow: Options, client: AsyncMock) -> None:
+    """Test an old telegram says so, and offers a new detection or to go on."""
+    client.telegram.return_value = replace(TELEGRAM, age_ms=150_000)
+    await flow.open()
+
+    result = await flow.choose("custom")
+    assert result["step_id"] == "custom_old"
+    assert result["menu_options"] == ["detect", "custom_continue"]
+    assert result["description_placeholders"] == {"minutes": "2"}
+
+    result = await flow.choose("custom_continue")
+    assert result["step_id"] == "custom_values"
+
+
+@pytest.mark.parametrize("age_ms", [0, 59_999])
+async def test_recent_telegram(flow: Options, client: AsyncMock, age_ms: int) -> None:
+    """Test a telegram up to 1 min old goes straight to the form."""
+    client.telegram.return_value = replace(TELEGRAM, age_ms=age_ms)
+    await flow.open()
+
+    result = await flow.choose("custom")
+
+    assert result["step_id"] == "custom_values"
+
+
+async def test_locked_by_pin(flow: Options, client: AsyncMock) -> None:
+    """Test a meter without power names the PIN before a profile is created."""
+    client.telegram.return_value = replace(TELEGRAM, codes=TELEGRAM.codes[:2])
+    await flow.open()
+
+    result = await flow.choose("custom")
+    assert result["step_id"] == "custom_no_power"
+    assert result["menu_options"][:2] == ["detect", "custom_values"]
+
+    # Some meters never send power.
+    result = await flow.choose("custom_values")
+    assert result["type"] is FlowResultType.FORM
+    assert suggested(result) == {CONF_VALUES: [IMPORT, IMPORT_T1]}
+
+
+async def test_truncated_telegram(flow: Options, client: AsyncMock) -> None:
+    """Test the list of codes shows that the meter sends more of them."""
+    client.telegram.return_value = replace(TELEGRAM, truncated=True)
+    await flow.open()
+
+    result = await flow.choose("custom")
+
+    assert result["description_placeholders"] == {"codes": "- 1-0:1.6.0: 7000 W\n- …"}
+
+
+async def test_german(hass: HomeAssistant, flow: Options) -> None:
+    """Test names and numbers in the language of Home Assistant."""
+    hass.config.language = "de"
+    await flow.open()
+
+    result = await flow.choose("custom")
+
+    labels = [choice["label"] for choice in choices(result, CONF_VALUES)]
+    assert "12345,6789 kWh (1-0:1.8.0)" in labels[0]
+    assert labels[2] == "Leistung: -432,1 W (1-0:16.7.0)"
+
+
+# Nothing of this comes from a telegram, except the code of the meter reading.
+READING = {
+    "family": "sml",
+    "serial": {"baud": 9600, "format": "8N1"},
+    "request": {"interval_s": 300, "start_baud": 300},
+    "quirks": {"direction": {"status": "1-0:1.8.0", "bit": 11}},
+}
+STORED = ProfileDefinition(
+    CUSTOM.id,
+    READING,
+    (
+        ProfileValue("energy_import", 0, 0, required=True, obis="1-0:1.8.0"),
+        ProfileValue("power", 0, 0, required=True, obis="1-0:1.7.0"),
+        ProfileValue("newer", 0, 2, required=False, obis="1-0:99.7.0"),
+    ),
+)
+
+
+@pytest.fixture
+def stored(client: AsyncMock) -> AsyncMock:
+    """Return the client of a device that stores a custom profile."""
     client.custom_profile.return_value = CUSTOM
-    if active:
-        client.profile_values.side_effect = None
-        client.profile_values.return_value = ProfileValues(
-            CUSTOM.id, (ProfileValue("power", 0, 0, required=False, obis=POWER),)
-        )
-    await options.open()
+    client.profile_definition.return_value = STORED
+    return client
 
-    result = await options.choose("custom")
 
-    every_code = [choice["value"] for choice in choices(result, CONF_VALUES)]
-    assert suggested(result) == {
-        CONF_MODEL: "Keller",
-        CONF_VALUES: [POWER] if active else every_code,
-    }
+@pytest.mark.parametrize(
+    "telegram",
+    [
+        None,
+        replace(TELEGRAM, codes=TELEGRAM.codes[:1]),
+        replace(TELEGRAM, family="dlms", encrypted=True, codes=()),
+        replace(TELEGRAM, family="iec62056-21"),
+        replace(TELEGRAM, age_ms=359_000),
+    ],
+    ids=["none", "locked-by-pin", "locked", "other-meter", "within-interval"],
+)
+async def test_edit_loses_nothing(
+    flow: Options, stored: AsyncMock, telegram: Telegram | None
+) -> None:
+    """Test only the name changes, whatever the meter sends at the moment."""
+    stored.telegram.return_value = telegram
+    result = await flow.open()
+    assert "custom_edit" in result["menu_options"]
+
+    result = await flow.choose("custom_edit")
+    assert result["step_id"] == "custom_edit_values"
+    preset = suggested(result)
+    assert preset == {CONF_MODEL: "Keller", CONF_VALUES: [IMPORT, POWER, "newer-0-2"]}
+    stored.profile_definition.assert_awaited_once_with(CUSTOM.id)
+    result = await flow.after_progress(
+        await flow.send({**preset, CONF_MODEL: "Garage"})
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    stored.set_custom_profile.assert_awaited_once_with(
+        {
+            **READING,
+            "model": "Garage",
+            "values": [value.to_json() for value in STORED.values],
+        }
+    )
+
+
+async def test_edit_form(flow: Options, stored: AsyncMock) -> None:
+    """Test values without a reading have a dash, and new ones are not selected."""
+    await flow.open()
+
+    result = await flow.choose("custom_edit")
+
+    assert choices(result, CONF_VALUES) == [
+        {"value": IMPORT, "label": "Energy import: 12345.6789 kWh (1-0:1.8.0)"},
+        {"value": POWER, "label": "Power: \N{EN DASH} (1-0:1.7.0)"},
+        {"value": "newer-0-2", "label": "newer: \N{EN DASH} (1-0:99.7.0)"},
+        {"value": IMPORT_T1, "label": "Energy import tariff 1: 1 kWh (1-0:1.8.1)"},
+        {"value": POWER_L1, "label": "Power L1: 150 W (1-0:36.7.0)"},
+    ]
+    codes = result["description_placeholders"]["codes"]
+    # The standard says this is the power, but the profile has that from another code.
+    assert codes == "- 1-0:16.7.0: -432.1 W\n- 1-0:1.6.0: 7000 W"
+
+    typed = {CONF_MODEL: "Keller", CONF_VALUES: [IMPORT, POWER_L1]}
+    await flow.after_progress(await flow.send(typed))
+    definition = stored.set_custom_profile.await_args.args[0]
+    assert definition["request"] == READING["request"]
+    assert "quirks" not in definition
+    assert definition["values"] == [
+        {"quantity": "energy_import", "required": True, "obis": "1-0:1.8.0"},
+        {"quantity": "power", "phase": 1, "obis": "1-0:36.7.0"},
+    ]
+
+
+async def test_edit_other_meter(flow: Options, stored: AsyncMock) -> None:
+    """Test the readings and values of another meter are not in the form."""
+    stored.telegram.return_value = replace(TELEGRAM, family="iec62056-21")
+    await flow.open()
+
+    result = await flow.choose("custom_edit")
+
+    assert [choice["label"] for choice in choices(result, CONF_VALUES)] == [
+        "Energy import: \N{EN DASH} (1-0:1.8.0)",
+        "Power: \N{EN DASH} (1-0:1.7.0)",
+        "newer: \N{EN DASH} (1-0:99.7.0)",
+    ]
+    assert result["description_placeholders"] == {"codes": "\N{EN DASH}"}
+
+
+async def test_edit_old_telegram(flow: Options, stored: AsyncMock) -> None:
+    """Test the age counts on top of the interval, and going on returns to the edit."""
+    stored.telegram.return_value = replace(TELEGRAM, age_ms=360_000)
+    await flow.open()
+
+    result = await flow.choose("custom_edit")
+    assert result["step_id"] == "custom_old"
+    assert result["description_placeholders"] == {"minutes": "6"}
+
+    result = await flow.choose("custom_continue")
+    assert result["step_id"] == "custom_edit_values"
+
+
+async def test_edit_error(flow: Options, stored: AsyncMock) -> None:
+    """Test the edit form comes back with the error and the input."""
+    stored.set_custom_profile.side_effect = ConfigConflict("custom-profile")
+    await flow.open()
+    await flow.choose("custom_edit")
+    typed = {CONF_MODEL: "Garage", CONF_VALUES: [IMPORT]}
+
+    result = await flow.after_progress(await flow.send(typed))
+
+    assert result["step_id"] == "custom_edit_values"
+    assert result["errors"] == {"base": "busy"}
+    assert suggested(result) == typed
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (ProfileUnknown("profile-values"), {"reason": "custom_changed"}),
+        (CannotConnect("refused"), {"step_id": "detect_offline"}),
+    ],
+)
+async def test_edit_not_readable(
+    flow: Options, stored: AsyncMock, error: Exception, expected: dict[str, str]
+) -> None:
+    """Test a profile that another window deleted, and a device that is offline."""
+    stored.profile_definition.side_effect = error
+    await flow.open()
+
+    result = await flow.choose("custom_edit")
+
+    assert expected.items() <= result.items()
+
+
+async def test_create_beside_stored_profile(flow: Options, stored: AsyncMock) -> None:
+    """Test a new profile takes nothing from the stored one, also after an edit."""
+    stored.wait_for_detect.side_effect = [detect_result(DetectResult.UNKNOWN)]
+    stored.telegram.return_value = replace(TELEGRAM, age_ms=3_600_000)
+    await flow.open()
+    await flow.choose("custom_edit")
+    result = await flow.choose("detect")
+    assert result["step_id"] == "detect_unknown"
+    assert result["menu_options"][:2] == ["custom_edit", "custom"]
+
+    stored.telegram.return_value = TELEGRAM
+    result = await flow.choose("custom")
+    assert suggested(result) == {CONF_VALUES: [IMPORT, IMPORT_T1, POWER, POWER_L1]}
+    typed = {CONF_MODEL: "Neu", CONF_VALUES: [IMPORT]}
+    await flow.after_progress(await flow.send(typed))
+
+    definition = stored.set_custom_profile.await_args.args[0]
+    assert definition.keys() == {"model", "family", "serial", "values"}
+
+
+async def test_custom_profile_not_readable(
+    flow: Options, client: AsyncMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Test the dialog opens without the custom profile if only that fails."""
+    client.custom_profile.side_effect = CannotConnect(f"{HOST} refused")
+
+    result = await flow.open()
+
+    assert result["type"] is FlowResultType.MENU
+    assert "detect" in result["menu_options"]
+    assert not {"custom", "custom_edit"} & set(result["menu_options"])
+    assert "Cannot read the custom profile of the device: CannotConnect" in caplog.text
+    assert HOST not in caplog.text
 
 
 async def test_stored_profile_in_list(
@@ -471,6 +749,7 @@ async def test_delete(
     assert result["menu_options"] == [
         "detect",
         "settings",
+        "custom_edit",
         "custom",
         "custom_delete",
         "remove",
@@ -484,21 +763,30 @@ async def test_delete(
     await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    client.delete_custom_profile.assert_awaited_once_with()
+    client.delete_custom_profile.assert_awaited_once_with(CUSTOM.id)
     assert client.device_info.await_count == (2 if active else 1)
 
 
-async def test_delete_error(options: Options, client: AsyncMock) -> None:
-    """Test a failed deletion can be tried again."""
+@pytest.mark.parametrize(
+    ("error", "shown"),
+    [
+        (ConfigConflict("custom-profile"), "busy"),
+        (CustomProfileChanged("custom-profile"), "custom_changed"),
+    ],
+)
+async def test_delete_error(
+    options: Options, client: AsyncMock, error: Exception, shown: str
+) -> None:
+    """Test a failed deletion says why; another profile stays."""
     client.custom_profile.return_value = CUSTOM
-    client.delete_custom_profile.side_effect = ConfigConflict("custom-profile")
+    client.delete_custom_profile.side_effect = error
     await options.open()
     await options.choose("custom_delete")
 
     result = await options.after_progress(await options.send({}))
 
     assert result["step_id"] == "custom_delete"
-    assert result["errors"] == {"base": "busy"}
+    assert result["errors"] == {"base": shown}
 
 
 async def test_readings_not_logged(

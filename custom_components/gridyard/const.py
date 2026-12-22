@@ -10,7 +10,8 @@ UPDATE_INTERVAL: Final = timedelta(seconds=5)
 # Waits after the device rejected the stored setup code, one per rejection in a row; the
 # next one asks for the code. The code was right before, and another client that logs in
 # at the same moment makes a login fail too. Longer than the pause of the device, which
-# starts at 1 s and doubles.
+# starts at 1 s and doubles. The sum of 4 min is for a fresh brake; if others failed
+# before, the pause is up to 5 min and it takes up to about 30 min until the question.
 REJECTED_RETRY_DELAYS: Final = (
     timedelta(seconds=10),
     timedelta(seconds=30),
@@ -24,6 +25,10 @@ CONF_MODEL: Final = "model"
 CONF_VALUES: Final = "values"
 # IDs of custom profiles start with this, those of the catalog never do.
 CUSTOM_PROFILE_PREFIX: Final = "custom-"
+# From this age of the telegram on, the flow names it and offers a new detection. For a
+# meter that the device asks, its interval comes on top.
+CUSTOM_TELEGRAM_FRESH: Final = timedelta(minutes=1)
+ISSUE_URL: Final = "https://github.com/Gridyard/home-assistant/issues"
 CONF_UPDATE_CHECK: Final = "update_check"
 # Manifest of the device variant in the latest firmware release, read at most every
 # 6 h (assumption).

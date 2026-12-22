@@ -55,6 +55,7 @@
         "menu_options": {
           "detect": "Zähler automatisch erkennen",
           "profile": "Zähler aus der Liste wählen",
+          "custom_edit": "Eigenes Zählerprofil bearbeiten",
           "custom": "Eigenes Zählerprofil anlegen"
         }
       },
@@ -101,7 +102,9 @@
         "description": "Das Gerät hat die Erkennung nicht abgeschlossen: Die Werte waren nicht plausibel, die Zeit ist abgelaufen oder der Empfang war gestört.",
         "menu_options": {
           "detect": "Erneut versuchen",
-          "profile": "Zähler aus der Liste wählen"
+          "profile": "Zähler aus der Liste wählen",
+          "custom_edit": "Eigenes Zählerprofil bearbeiten",
+          "custom": "Eigenes Zählerprofil anlegen"
         }
       },
       "detect_cancelled": {
@@ -128,26 +131,62 @@
       "detect_unknown": {
         "description": "Das Gerät empfängt Daten von deinem Zähler, kennt dieses Modell aber noch nicht. Lege aus den Werten, die der Zähler sendet, ein eigenes Profil an, oder wähle deinen Zähler aus der Liste.",
         "menu_options": {
+          "custom_edit": "Eigenes Zählerprofil bearbeiten",
           "custom": "Eigenes Zählerprofil anlegen",
           "profile": "Zähler aus der Liste wählen"
         }
       },
       "custom_no_telegram": {
-        "description": "Das Gerät hat noch keine Daten von deinem Zähler empfangen. Lass zuerst den Zähler erkennen: Das Gerät hört dabei auf den Zähler und findet oft das passende Profil. Wenn nicht, kannst du danach ein eigenes anlegen.",
+        "description": "Das Gerät hat von deinem Zähler noch keine Daten empfangen, aus denen ein Profil entstehen kann. Lass zuerst den Zähler erkennen: Das Gerät hört dabei auf den Zähler und findet oft das passende Profil. Wenn nicht, kannst du danach ein eigenes anlegen.\n\nZähler mit M-Bus oder Kamstrup-Schnittstelle funktionieren nur mit einem Profil aus der Liste.",
         "menu_options": {
           "detect": "Zähler automatisch erkennen",
           "profile": "Zähler aus der Liste wählen"
         }
       },
       "custom_no_values": {
-        "description": "Der Zähler sendet Daten, aber keinen Wert mit eindeutiger Bedeutung. Wähle deinen Zähler aus der Liste oder schreib uns mit den Kennzahlen unten.\n\n{codes}",
+        "description": "Der Zähler sendet Daten, aber keinen Wert mit eindeutiger Bedeutung. Wähle deinen Zähler aus der Liste oder [melde uns die Kennzahlen]({issue_url}), damit wir ihn aufnehmen können. Die Seite ist öffentlich; lass die Messwerte weg, wenn sie privat bleiben sollen.\n\n{codes}",
         "menu_options": {
           "detect": "Erneut erkennen",
           "profile": "Zähler aus der Liste wählen"
         }
       },
       "custom_values": {
-        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Vergleiche sie mit der Anzeige deines Zählers. Das Gerät speichert ein eigenes Profil; ein neues ersetzt es.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen:\n\n{codes}",
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Vergleiche sie mit der Anzeige deines Zählers. Das Gerät speichert ein eigenes Profil; ein neues ersetzt es.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben. Fehlt es, stimmen die Werte in dieser Richtung nicht.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
+        "data": {
+          "model": "Name des Zählers",
+          "values": "Werte"
+        },
+        "data_description": {
+          "model": "Zum Beispiel Hersteller und Modell vom Typenschild. Er erscheint als Modell des Geräts.",
+          "values": "Jeder Wert wird ein Sensor. Das Gerät startet mit dem Profil neu, das dauert bis zu einer Minute."
+        }
+      },
+      "detect_ambiguous": {
+        "description": "Mehrere Zählermodelle passen zu den Daten deines Zählers.",
+        "menu_options": {
+          "detect_choose": "Eines der passenden Modelle wählen",
+          "custom_edit": "Eigenes Zählerprofil bearbeiten",
+          "custom": "Eigenes Zählerprofil anlegen",
+          "profile": "Zähler aus der Liste wählen"
+        }
+      },
+      "custom_old": {
+        "description": "Die letzten Daten von deinem Zähler sind über {minutes} min alt. Lass den Zähler erneut erkennen, um die aktuellen Werte zu sehen.",
+        "menu_options": {
+          "detect": "Erneut erkennen",
+          "custom_continue": "Mit diesen Werten weiter"
+        }
+      },
+      "custom_no_power": {
+        "description": "Dein Zähler sendet gerade keine Leistung. Viele Zähler senden sie erst nach Eingabe einer PIN. Gib zuerst die PIN ein und lass den Zähler dann erneut erkennen. Ein Profil, das du jetzt anlegst, liest die Leistung nie, auch nicht nach der PIN; du müsstest es dann bearbeiten.",
+        "menu_options": {
+          "detect": "Erneut erkennen",
+          "custom_values": "Ohne Leistung anlegen",
+          "profile": "Zähler aus der Liste wählen"
+        }
+      },
+      "custom_edit_values": {
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
         "data": {
           "model": "Name des Zählers",
           "values": "Werte"
@@ -173,7 +212,7 @@
       "unknown_meter": "Das Gerät empfängt ein Signal, kennt dieses Zählermodell aber noch nicht. Wähle deinen Zähler aus der Liste",
       "detect_unsupported": "Die Firmware des Geräts kann Zähler noch nicht erkennen. Aktualisiere die Firmware oder wähle deinen Zähler aus der Liste",
       "wrong_meter_key": "Auch mit diesem Schlüssel lässt sich der Zähler nicht lesen. Prüfe den Schlüssel",
-      "invalid_model": "Gib einen Namen mit höchstens 100 Zeichen ein, ohne Anführungszeichen und Backslash",
+      "invalid_model": "Gib einen Namen mit höchstens 100 Zeichen ein; Umlaute und Sonderzeichen zählen mehrfach. Anführungszeichen, Backslash und Zählerschlüssel sind nicht erlaubt",
       "no_values": "Wähle mindestens einen Wert",
       "too_many_values": "Das Gerät liest höchstens 16 Werte",
       "custom_rejected": "Das Gerät nimmt dieses Profil nicht an. Wähle weniger Werte und versuche es erneut",
@@ -184,7 +223,8 @@
       "api_unsupported": "Die Firmware des Geräts unterstützt Home Assistant noch nicht. Aktualisiere zuerst das Gerät.",
       "reauth_successful": "Der Setup-Code wurde aktualisiert",
       "wrong_device": "Dieser Setup-Code gehört zu einem anderen Gerät",
-      "invalid_discovery_info": "Das Gerät hat sich ohne Kennung gemeldet"
+      "invalid_discovery_info": "Das Gerät hat sich ohne Kennung gemeldet",
+      "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut"
     },
     "progress": {
       "send_settings": "Das Gerät startet mit den neuen Einstellungen neu. Das dauert bis zu einer Minute.",
@@ -198,6 +238,7 @@
         "menu_options": {
           "detect": "Zähler automatisch erkennen",
           "settings": "Zähler wählen und Einstellungen",
+          "custom_edit": "Eigenes Zählerprofil bearbeiten",
           "custom": "Eigenes Zählerprofil anlegen",
           "custom_delete": "Eigenes Zählerprofil löschen",
           "remove": "Zähler entfernen"
@@ -262,7 +303,9 @@
         "description": "Das Gerät hat die Erkennung nicht abgeschlossen: Die Werte waren nicht plausibel, die Zeit ist abgelaufen oder der Empfang war gestört.",
         "menu_options": {
           "detect": "Erneut versuchen",
-          "settings": "Zähler aus der Liste wählen"
+          "settings": "Zähler aus der Liste wählen",
+          "custom_edit": "Eigenes Zählerprofil bearbeiten",
+          "custom": "Eigenes Zählerprofil anlegen"
         }
       },
       "detect_cancelled": {
@@ -289,26 +332,27 @@
       "detect_unknown": {
         "description": "Das Gerät empfängt Daten von deinem Zähler, kennt dieses Modell aber noch nicht. Lege aus den Werten, die der Zähler sendet, ein eigenes Profil an, oder wähle deinen Zähler aus der Liste.",
         "menu_options": {
+          "custom_edit": "Eigenes Zählerprofil bearbeiten",
           "custom": "Eigenes Zählerprofil anlegen",
           "settings": "Zähler aus der Liste wählen"
         }
       },
       "custom_no_telegram": {
-        "description": "Das Gerät hat noch keine Daten von deinem Zähler empfangen. Lass zuerst den Zähler erkennen: Das Gerät hört dabei auf den Zähler und findet oft das passende Profil. Wenn nicht, kannst du danach ein eigenes anlegen.",
+        "description": "Das Gerät hat von deinem Zähler noch keine Daten empfangen, aus denen ein Profil entstehen kann. Lass zuerst den Zähler erkennen: Das Gerät hört dabei auf den Zähler und findet oft das passende Profil. Wenn nicht, kannst du danach ein eigenes anlegen.\n\nZähler mit M-Bus oder Kamstrup-Schnittstelle funktionieren nur mit einem Profil aus der Liste.",
         "menu_options": {
           "detect": "Zähler automatisch erkennen",
           "settings": "Zähler aus der Liste wählen"
         }
       },
       "custom_no_values": {
-        "description": "Der Zähler sendet Daten, aber keinen Wert mit eindeutiger Bedeutung. Wähle deinen Zähler aus der Liste oder schreib uns mit den Kennzahlen unten.\n\n{codes}",
+        "description": "Der Zähler sendet Daten, aber keinen Wert mit eindeutiger Bedeutung. Wähle deinen Zähler aus der Liste oder [melde uns die Kennzahlen]({issue_url}), damit wir ihn aufnehmen können. Die Seite ist öffentlich; lass die Messwerte weg, wenn sie privat bleiben sollen.\n\n{codes}",
         "menu_options": {
           "detect": "Erneut erkennen",
           "settings": "Zähler aus der Liste wählen"
         }
       },
       "custom_values": {
-        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Vergleiche sie mit der Anzeige deines Zählers. Das Gerät speichert ein eigenes Profil; ein neues ersetzt es.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen:\n\n{codes}",
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Vergleiche sie mit der Anzeige deines Zählers. Das Gerät speichert ein eigenes Profil; ein neues ersetzt es.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben. Fehlt es, stimmen die Werte in dieser Richtung nicht.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
         "data": {
           "model": "Name des Zählers",
           "values": "Werte"
@@ -320,6 +364,41 @@
       },
       "custom_delete": {
         "description": "Das Profil {model} vom Gerät löschen? Liest das Gerät damit, startet es neu und liest den Zähler nicht mehr aus, bis du wieder einen Zähler wählst."
+      },
+      "detect_ambiguous": {
+        "description": "Mehrere Zählermodelle passen zu den Daten deines Zählers.",
+        "menu_options": {
+          "detect_choose": "Eines der passenden Modelle wählen",
+          "custom_edit": "Eigenes Zählerprofil bearbeiten",
+          "custom": "Eigenes Zählerprofil anlegen",
+          "settings": "Zähler aus der Liste wählen"
+        }
+      },
+      "custom_old": {
+        "description": "Die letzten Daten von deinem Zähler sind über {minutes} min alt. Lass den Zähler erneut erkennen, um die aktuellen Werte zu sehen.",
+        "menu_options": {
+          "detect": "Erneut erkennen",
+          "custom_continue": "Mit diesen Werten weiter"
+        }
+      },
+      "custom_no_power": {
+        "description": "Dein Zähler sendet gerade keine Leistung. Viele Zähler senden sie erst nach Eingabe einer PIN. Gib zuerst die PIN ein und lass den Zähler dann erneut erkennen. Ein Profil, das du jetzt anlegst, liest die Leistung nie, auch nicht nach der PIN; du müsstest es dann bearbeiten.",
+        "menu_options": {
+          "detect": "Erneut erkennen",
+          "custom_values": "Ohne Leistung anlegen",
+          "settings": "Zähler aus der Liste wählen"
+        }
+      },
+      "custom_edit_values": {
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
+        "data": {
+          "model": "Name des Zählers",
+          "values": "Werte"
+        },
+        "data_description": {
+          "model": "Zum Beispiel Hersteller und Modell vom Typenschild. Er erscheint als Modell des Geräts.",
+          "values": "Jeder Wert wird ein Sensor. Das Gerät startet mit dem Profil neu, das dauert bis zu einer Minute."
+        }
       }
     },
     "progress": {
@@ -339,15 +418,17 @@
       "unknown_meter": "Das Gerät empfängt ein Signal, kennt dieses Zählermodell aber noch nicht. Wähle deinen Zähler aus der Liste",
       "detect_unsupported": "Die Firmware des Geräts kann Zähler noch nicht erkennen. Aktualisiere die Firmware oder wähle deinen Zähler aus der Liste",
       "wrong_meter_key": "Auch mit diesem Schlüssel lässt sich der Zähler nicht lesen. Prüfe den Schlüssel",
-      "invalid_model": "Gib einen Namen mit höchstens 100 Zeichen ein, ohne Anführungszeichen und Backslash",
+      "invalid_model": "Gib einen Namen mit höchstens 100 Zeichen ein; Umlaute und Sonderzeichen zählen mehrfach. Anführungszeichen, Backslash und Zählerschlüssel sind nicht erlaubt",
       "no_values": "Wähle mindestens einen Wert",
       "too_many_values": "Das Gerät liest höchstens 16 Werte",
       "custom_rejected": "Das Gerät nimmt dieses Profil nicht an. Wähle weniger Werte und versuche es erneut",
-      "busy": "Das Gerät ist mit einem Firmware-Update beschäftigt. Versuche es in ein paar Minuten erneut"
+      "busy": "Das Gerät ist mit einem Firmware-Update beschäftigt. Versuche es in ein paar Minuten erneut",
+      "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut"
     },
     "abort": {
       "cannot_connect": "Verbindung fehlgeschlagen",
-      "remove_unsupported": "Die Firmware des Geräts kann den Zähler noch nicht entfernen. Installiere die neueste Firmware über das Firmware-Update des Geräts und versuch es dann noch einmal."
+      "remove_unsupported": "Die Firmware des Geräts kann den Zähler noch nicht entfernen. Installiere die neueste Firmware über das Firmware-Update des Geräts und versuch es dann noch einmal.",
+      "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut"
     }
   },
   "entity": {

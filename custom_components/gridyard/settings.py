@@ -8,6 +8,7 @@ from gridyard import (
     Catalog,
     ConfigConflict,
     ConfigInvalid,
+    CustomProfileChanged,
     GridyardClient,
     GridyardError,
     ProfileUnknown,
@@ -101,6 +102,8 @@ def settings_error(err: GridyardError) -> str:
         return "profile_unknown"
     if isinstance(err, ConfigInvalid):
         return "invalid_meter_key"
+    if isinstance(err, CustomProfileChanged):
+        return "custom_changed"
     if isinstance(err, ConfigConflict):
         return "busy"
     if isinstance(err, CannotConnect | SessionLost):

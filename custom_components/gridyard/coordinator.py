@@ -166,6 +166,13 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
             if count == len(REJECTED_RETRY_DELAYS):
                 raise ConfigEntryAuthFailed(msg) from err
             rejections[entry_id] = count + 1
+            if count == 0:
+                # Home Assistant logs only the first of several failed updates, which
+                # can be a lost connection. Neither code nor host belong here.
+                _LOGGER.warning(
+                    "%s rejected the login, trying again before asking for the code",
+                    self.config_entry.title,
+                )
             # During setup Home Assistant ignores the delay and uses its own: 5 s,
             # doubled with every retry.
             delay = REJECTED_RETRY_DELAYS[count].total_seconds()

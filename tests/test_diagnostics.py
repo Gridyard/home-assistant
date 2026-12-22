@@ -97,3 +97,24 @@ async def test_diagnostics_without_variant(
     )
 
     assert diagnostics["firmware_release"] is None
+
+
+async def test_diagnostics_custom_profile(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test the name the user gave the meter is not in the download."""
+    info = mock_gridyard_client.device_info.return_value
+    mock_gridyard_client.device_info.return_value = replace(
+        info, profile_id="custom-7f4a2e00af0915a5", model="Keller Musterweg"
+    )
+    await setup_integration(hass, mock_config_entry)
+
+    diagnostics = await get_diagnostics_for_config_entry(
+        hass, hass_client, mock_config_entry
+    )
+
+    assert diagnostics["device"]["model"] == "**REDACTED**"
+    assert "Musterweg" not in json.dumps(diagnostics)

@@ -3,11 +3,12 @@
 from dataclasses import asdict
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
+from gridyard import DeviceInfo
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_METER_KEY, CONF_SETUP_CODE
+from .const import CONF_METER_KEY, CONF_SETUP_CODE, CUSTOM_PROFILE_PREFIX
 from .coordinator import GridyardConfigEntry
 
 # The meter key is never stored in Home Assistant; redacted in case that changes.
@@ -17,6 +18,13 @@ TO_REDACT = {CONF_HOST, CONF_METER_KEY, CONF_SETUP_CODE}
 def _short(device_id: str) -> str:
     """Keep only the last 6 characters of the device_id."""
     return f"…{device_id[-6:]}"
+
+
+def _model(device: DeviceInfo) -> str | None:
+    """Return the meter model; the user typed the one of a custom profile."""
+    if (device.profile_id or "").startswith(CUSTOM_PROFILE_PREFIX):
+        return REDACTED
+    return device.model
 
 
 async def async_get_config_entry_diagnostics(
@@ -33,7 +41,11 @@ async def async_get_config_entry_diagnostics(
             "data": async_redact_data(entry.data, TO_REDACT),
             "options": async_redact_data(entry.options, TO_REDACT),
         },
-        "device": {**asdict(coordinator.device), "device_id": _short(state.device_id)},
+        "device": {
+            **asdict(coordinator.device),
+            "device_id": _short(state.device_id),
+            "model": _model(coordinator.device),
+        },
         "state": {
             "device_id": _short(state.device_id),
             "firmware": state.firmware,

@@ -26,6 +26,7 @@ from custom_components.gridyard.const import (
 from custom_components.gridyard.coordinator import REJECTIONS
 
 from . import setup_integration
+from .conftest import HOST, SETUP_CODE
 
 REJECTED = InvalidAuth("rejected")
 PAUSED = LoginPaused("paused")
@@ -71,9 +72,13 @@ async def test_rejected_while_running(
     mock_config_entry: MockConfigEntry,
     client: AsyncMock,
     clock: Clock,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test each rejection waits longer, and only the fifth asks for the code."""
     await setup_integration(hass, mock_config_entry)
+    # Home Assistant logs only this error, not the rejections after it.
+    client.state.side_effect = CannotConnect("refused")
+    await clock.wait(UPDATE_INTERVAL)
     client.state.side_effect = REJECTED
     client.state.reset_mock()
 
@@ -88,6 +93,9 @@ async def test_rejected_while_running(
 
     assert client.state.await_count == len(REJECTED_RETRY_DELAYS) + 1
     assert asks_for_code(hass)
+    assert caplog.text.count("SM-6789AB rejected the login, trying again") == 1
+    assert SETUP_CODE not in caplog.text
+    assert HOST not in caplog.text
 
 
 async def test_rejected_during_setup(

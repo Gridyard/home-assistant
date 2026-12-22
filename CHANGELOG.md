@@ -14,7 +14,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Meter detection by the device in setup and options, with the key of an encrypted meter and the choice between
   similar meters; removal of the meter in the options.
 - An own meter profile in setup and options, for a meter the device does not know: choose from the values the meter
-  sends. It can be edited, selected again and deleted.
+  sends. It can be edited without losing what the meter does not send at the moment, selected again and deleted. The
+  dialog names old data and a missing power reading before it creates a profile.
 - Repair issues for a meter that sends no power until it is unlocked with its PIN, after a detection or after
   5 minutes without power, and for a suspected new meter.
 - Sensors for the values the meter profile reads, per tariff and phase, also before the meter sends them; diagnostic
@@ -23,7 +24,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Firmware update entity with a check of the releases in Gridyard/firmware, which can be switched off. It reads the
   manifest of the hardware variant the device reports and offers only releases for that variant. An install waits
   for the whole trial boot of the device, up to 11 minutes, and a failed one says why the device fell back.
-- Diagnostics download without host, setup code, meter key or readings.
+- Diagnostics download without host, setup code, meter key, readings or the name of an own meter profile.
 - Reload when the meter profile changes outside the options, for example in the gridyard app.
 - Blueprint *gridyard usage report* for the energy of yesterday, last week or last month as a notification.
 - README: widgets for consumption and costs of today, this week and this month with utility meters, a

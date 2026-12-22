@@ -9,6 +9,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import replace
+from datetime import timedelta
 from typing import Any
 
 import probatio
@@ -22,11 +23,13 @@ from gridyard import (
     GridyardClient,
     GridyardError,
     Profile,
+    ProfileDefinition,
+    ProfileUnknown,
     ProfileValue,
-    ProfileValues,
     SessionLost,
     Telegram,
     TelegramCode,
+    custom_model_valid,
 )
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import HomeAssistant
@@ -39,7 +42,13 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.translation import async_get_translations
 
-from .const import CONF_MODEL, CONF_VALUES, DOMAIN
+from .const import (
+    CONF_MODEL,
+    CONF_VALUES,
+    CUSTOM_TELEGRAM_FRESH,
+    DOMAIN,
+    ISSUE_URL,
+)
 from .entity import value_translation
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,7 +57,7 @@ type StepResult = Awaitable[ConfigFlowResult]
 
 
 class CustomFlowMixin:
-    """Steps of the custom profile, shared by the config and the options flow.
+    """Steps to create and edit a custom profile, for the config and the options flow.
 
     Works next to DetectFlowMixin, which offers the detection when the device heard no
     telegram yet, and asks for the key of an encrypted one. Ends in FINISH_STEP like a
@@ -63,8 +72,9 @@ class CustomFlowMixin:
     _custom_supported = False
     _custom: CustomProfile | None = None
     _custom_task: asyncio.Task[CustomProfile] | None = None
-    # Set by the step custom, before the form that uses them.
-    _telegram: Telegram
+    # The stored profile while the user edits it, None for a new one.
+    _custom_base: ProfileDefinition | None = None
+    _telegram: Telegram | None = None
     _custom_input: dict[str, Any]
     _custom_errors: dict[str, str]
 
@@ -74,62 +84,100 @@ class CustomFlowMixin:
     async_step_detect_offline: Callable[[], StepResult]
     # Provided by FlowHandler.
     add_suggested_values_to_schema: Callable[..., probatio.Schema]
+    async_abort: Callable[..., ConfigFlowResult]
     async_show_form: Callable[..., ConfigFlowResult]
     async_show_menu: Callable[..., ConfigFlowResult]
     async_show_progress: Callable[..., ConfigFlowResult]
     async_show_progress_done: Callable[..., ConfigFlowResult]
 
-    def _active_values(self) -> ProfileValues | None:
-        """Return what the active profile reads, None if the flow does not know."""
-        return None
-
     async def _async_read_catalog(self, client: GridyardClient) -> None:
         """Read the profiles to choose from; the custom one joins those of the list."""
         self._catalog = await client.profiles()
-        self._custom_supported = await client.supports_custom_profiles()
-        if not self._custom_supported:
+        try:
+            supported = await client.supports_custom_profiles()
+            self._custom = await client.custom_profile() if supported else None
+        except GridyardError as err:
+            # Everything else works without it. The text of the error can have the host.
+            _LOGGER.warning(
+                "Cannot read the custom profile of the device: %s", type(err).__name__
+            )
             return
-        self._custom = await client.custom_profile()
+        self._custom_supported = supported
         if self._custom is not None:
             profile_id, model = self._custom.id, self._custom.model
             custom = Profile(profile_id, model, rev=1, encrypted=False)
             profiles = (custom, *self._catalog.profiles)
             self._catalog = replace(self._catalog, profiles=profiles)
 
+    def _custom_menu(self) -> list[str]:
+        """Return the menu entries to edit the stored profile and to create one."""
+        if not self._custom_supported:
+            return []
+        return ["custom"] if self._custom is None else ["custom_edit", "custom"]
+
     async def async_step_custom(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Read the codes of the latest telegram, and preset the stored profile."""
+        """Create a profile from the codes of the latest telegram."""
+        self._custom_base = None
+        self._custom_input = {}
+        return await self._async_read_telegram()
+
+    async def async_step_custom_edit(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Edit the stored profile.
+
+        It starts from the definition on the device: the telegram lacks what the meter
+        does not send right now, and how the device reads it.
+        """
+        try:
+            async with self._client() as client:
+                base = await client.profile_definition(self._custom.id)
+        except ProfileUnknown:
+            return self.async_abort(reason="custom_changed")
+        except GridyardError:
+            return await self.async_step_detect_offline()
+        self._custom_base = base
+        self._custom_input = {
+            CONF_MODEL: self._custom.model,
+            CONF_VALUES: [_key(value) for value in base.values],
+        }
+        return await self._async_read_telegram()
+
+    async def _async_read_telegram(self) -> ConfigFlowResult:
+        """Read the latest telegram; a new profile needs one with clear values."""
         try:
             async with self._client() as client:
                 telegram = await client.telegram()
         except GridyardError:
             return await self.async_step_detect_offline()
-        if telegram is None:
-            return await self.async_step_custom_no_telegram()
-        if telegram.locked:
-            return await self.async_step_detect_meter_key()
         self._telegram = telegram
-        if not telegram.suggestions:
-            return await self.async_step_custom_no_values()
         self._custom_errors = {}
-        self._custom_input = {CONF_VALUES: self._preset_values(telegram)}
-        if self._custom is not None:
-            self._custom_input[CONF_MODEL] = self._custom.model
-        return await self.async_step_custom_values()
+        if self._custom_base is None:
+            if telegram is None:
+                return await self.async_step_custom_no_telegram()
+            if telegram.locked:
+                return await self.async_step_detect_meter_key()
+            if not telegram.suggestions:
+                return await self.async_step_custom_no_values()
+            self._custom_input[CONF_VALUES] = list(self._choices())[:PROFILE_VALUES_MAX]
+        elif telegram is not None and telegram.family != self._custom_base.family:
+            self._telegram = None  # another meter
+        if self._telegram_minutes():
+            return await self.async_step_custom_old()
+        return await self.async_step_custom_continue()
 
-    def _preset_values(self, telegram: Telegram) -> list[str]:
-        """Return the codes the active custom profile reads, else the first ones."""
-        codes = [str(value.obis) for value, _ in telegram.suggestions]
-        active = self._active_values()
-        if (
-            active is not None
-            and self._custom is not None
-            and active.profile_id == self._custom.id
-        ):
-            read = {value.obis for value in active.values}
-            return [code for code in codes if code in read]
-        return codes[:PROFILE_VALUES_MAX]
+    def _telegram_minutes(self) -> int:
+        """Return the age of the telegram in minutes, 0 for a recent one."""
+        if self._telegram is None:
+            return 0
+        base = self._custom_base
+        fresh = CUSTOM_TELEGRAM_FRESH
+        if base is not None:
+            fresh += timedelta(seconds=base.interval_s)
+        age = timedelta(milliseconds=self._telegram.age_ms)
+        return age // timedelta(minutes=1) if age >= fresh else 0
 
     async def async_step_custom_no_telegram(
         self, user_input: dict[str, Any] | None = None
@@ -146,25 +194,71 @@ class CustomFlowMixin:
         return self.async_show_menu(
             step_id="custom_no_values",
             menu_options=["detect", self.LIST_STEP],
-            description_placeholders={"codes": self._other_codes()},
+            description_placeholders={
+                "codes": self._other_codes(),
+                "issue_url": ISSUE_URL,
+            },
+        )
+
+    async def async_step_custom_old(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Say how old the telegram is and offer a new detection."""
+        return self.async_show_menu(
+            step_id="custom_old",
+            menu_options=["detect", "custom_continue"],
+            description_placeholders={"minutes": str(self._telegram_minutes())},
+        )
+
+    async def async_step_custom_continue(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the form, or first a hint for a new profile without power."""
+        if self._custom_base is not None:
+            return await self.async_step_custom_edit_values()
+        if not self._telegram.sends_power:
+            return await self.async_step_custom_no_power()
+        return await self.async_step_custom_values()
+
+    async def async_step_custom_no_power(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Name the PIN before the user creates a profile without power.
+
+        It would never read power, and nothing would tell the user: the issue about
+        missing power needs a profile that reads it.
+        """
+        return self.async_show_menu(
+            step_id="custom_no_power",
+            menu_options=["detect", "custom_values", self.LIST_STEP],
         )
 
     async def async_step_custom_values(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for the name of the meter and the values to read."""
+        """Ask for the name of the meter and the values of a new profile."""
+        return await self._async_values_form("custom_values", user_input)
+
+    async def async_step_custom_edit_values(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the name of the meter and the values of the stored profile."""
+        return await self._async_values_form("custom_edit_values", user_input)
+
+    async def _async_values_form(
+        self, step_id: str, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
         errors, self._custom_errors = self._custom_errors, {}
         if user_input is not None:
             self._custom_input = user_input
             errors = _input_errors(user_input)
             if not errors:
                 return await self.async_step_custom_send()
-        names = await async_get_translations(
-            self.hass, self.hass.config.language, "entity", {DOMAIN}
-        )
+        language = self.hass.config.language
+        names = await async_get_translations(self.hass, language, "entity", {DOMAIN})
         options = [
-            SelectOptionDict(value=str(value.obis), label=_label(names, value, code))
-            for value, code in self._telegram.suggestions
+            SelectOptionDict(value=key, label=self._label(names, value, code))
+            for key, (value, code) in self._choices().items()
         ]
         selector = SelectSelector(
             SelectSelectorConfig(
@@ -178,11 +272,28 @@ class CustomFlowMixin:
             }
         )
         return self.async_show_form(
-            step_id="custom_values",
+            step_id=step_id,
             data_schema=self.add_suggested_values_to_schema(schema, self._custom_input),
             errors=errors,
             description_placeholders={"codes": self._other_codes()},
         )
+
+    def _choices(self) -> dict[str, tuple[ProfileValue, TelegramCode | None]]:
+        """Return the values to choose from, each with its code in the telegram.
+
+        First those the edited profile reads, also if the meter does not send them right
+        now, then what else the telegram has.
+        """
+        choices: dict[str, tuple[ProfileValue, TelegramCode | None]] = {}
+        telegram = self._telegram
+        if self._custom_base is not None:
+            for value in self._custom_base.values:
+                code = None if telegram is None else telegram.find(value)
+                choices[_key(value)] = (value, code)
+        if telegram is not None:
+            for value, code in telegram.suggestions:
+                choices.setdefault(_key(value), (value, code))
+        return choices
 
     async def async_step_custom_send(
         self, user_input: dict[str, Any] | None = None
@@ -204,35 +315,73 @@ class CustomFlowMixin:
             self._detected_profile = task.result().id
         except Exception as err:  # noqa: BLE001
             self._custom_errors = _store_errors(err)
-            return self.async_show_progress_done(next_step_id="custom_values")
+            new = self._custom_base is None
+            return self.async_show_progress_done(
+                next_step_id="custom_values" if new else "custom_edit_values"
+            )
         return self.async_show_progress_done(next_step_id=self.FINISH_STEP)
 
     async def _async_store(self) -> CustomProfile:
         chosen = set(self._custom_input[CONF_VALUES])
-        values = [
-            value for value, _ in self._telegram.suggestions if value.obis in chosen
-        ]
+        values = [value for key, (value, _) in self._choices().items() if key in chosen]
         model = self._custom_input[CONF_MODEL].strip()
+        if self._custom_base is not None:
+            definition = self._custom_base.edit(model, values)
+        else:
+            definition = self._telegram.definition(model, values)
         async with self._client() as client:
-            return await client.set_custom_profile(
-                self._telegram.definition(model, values)
-            )
+            return await client.set_custom_profile(definition)
 
     def _other_codes(self) -> str:
-        """Return a list of the codes that cannot be chosen, as Markdown."""
-        chosen = {code for _, code in self._telegram.suggestions}
+        """Return a list of the codes that cannot be chosen, as Markdown.
+
+        It ends with … if the meter sends more codes than the device reads.
+        """
+        if self._telegram is None:
+            return "–"  # noqa: RUF001
+        used = {code for _, code in self._choices().values()}
         lines = [
-            f"- {code.obis or f'#{code.position}'}: {_reading(code)}"
+            f"- {code.obis or f'#{code.position}'}: {self._reading(code)}"
             for code in self._telegram.codes
-            if code not in chosen
+            if code not in used
         ]
+        if self._telegram.truncated:
+            lines.append("- …")
         return "\n".join(lines) or "–"  # noqa: RUF001
+
+    def _label(
+        self, names: dict[str, str], value: ProfileValue, code: TelegramCode | None
+    ) -> str:
+        """Return name, reading and code, such as Power L1: 150 W (1-0:36.7.0).
+
+        The reading is a dash if the telegram lacks the value.
+        """
+        key, placeholders = value_translation(value.quantity, value.tariff, value.phase)
+        name = names.get(f"component.{DOMAIN}.entity.sensor.{key}.name", value.quantity)
+        reading = "–" if code is None else self._reading(code)  # noqa: RUF001
+        where = value.obis or f"#{value.position}"
+        return f"{name.format(**placeholders)}: {reading} ({where})"
+
+    def _reading(self, code: TelegramCode) -> str:
+        """Return the value with its unit; energy in kWh, as the meter shows it."""
+        value, unit = code.value, code.unit
+        if unit == "Wh":
+            value, unit = value / 1000, "kWh"
+        text = f"{value.normalize():f}"
+        if self.hass.config.language.startswith("de"):
+            text = text.replace(".", ",")
+        return text if unit is None else f"{text} {unit}"
+
+
+def _key(value: ProfileValue) -> str:
+    """Return the key of a value in the form; a profile has each only once."""
+    return f"{value.quantity}-{value.tariff}-{value.phase}"
 
 
 def _input_errors(user_input: dict[str, Any]) -> dict[str, str]:
     """Return the form errors the device need not check."""
     errors = {}
-    if not user_input[CONF_MODEL].strip():
+    if not custom_model_valid(user_input[CONF_MODEL].strip()):
         errors[CONF_MODEL] = "invalid_model"
     if not user_input[CONF_VALUES]:
         errors[CONF_VALUES] = "no_values"
@@ -257,19 +406,3 @@ def _store_errors(err: Exception) -> dict[str, str]:
         return {"base": "not_applied"}
     _LOGGER.error("Unexpected exception", exc_info=err)
     return {"base": "unknown"}
-
-
-def _label(names: dict[str, str], value: ProfileValue, code: TelegramCode) -> str:
-    """Return name, reading and code, such as Power L1: 150 W (1-0:36.7.0)."""
-    key, placeholders = value_translation(value.quantity, value.tariff, value.phase)
-    name = names.get(f"component.{DOMAIN}.entity.sensor.{key}.name", value.quantity)
-    return f"{name.format(**placeholders)}: {_reading(code)} ({code.obis})"
-
-
-def _reading(code: TelegramCode) -> str:
-    """Return the value with its unit; energy in kWh, as the meter shows it."""
-    value, unit = code.value, code.unit
-    if unit == "Wh":
-        value, unit = value / 1000, "kWh"
-    text = f"{value.normalize():f}"
-    return text if unit is None else f"{text} {unit}"
