@@ -8,6 +8,7 @@ from dataclasses import replace
 
 from gridyard import (
     MANIFEST_URL,
+    CannotConnect,
     DeviceInfo,
     FirmwareRelease,
     FirmwareTooOld,
@@ -15,6 +16,7 @@ from gridyard import (
     GridyardError,
     InvalidAuth,
     ProfileValues,
+    SessionLost,
     State,
     fetch_release,
 )
@@ -174,10 +176,23 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
         rejections.pop(entry_id, None)
 
     async def _read_profile_values(self) -> ProfileValues | None:
-        """Return the values the active profile reads, None from older firmware."""
+        """Return the values the active profile reads, None if the list is missing.
+
+        Older firmware has none. A broken one must not stop the readings either: the
+        sensors then follow the records.
+        """
         try:
             return await self.client.profile_values()
         except FirmwareTooOld:
+            return None
+        except CannotConnect, SessionLost, InvalidAuth:
+            raise
+        except GridyardError as err:
+            _LOGGER.warning(
+                "Cannot read which values the meter profile has, "
+                "sensors follow the records instead: %s",
+                err,
+            )
             return None
 
     def _set_firmware(self, firmware: str) -> None:

@@ -12,9 +12,10 @@ from .const import DOMAIN, HELP_URL, NO_POWER_AFTER, NO_POWER_MAX_GAP
 class NoPowerWatch:
     """Measure how long a meter sends no power although its profile reads it.
 
-    Only valid records count: a partial one lacks more than power, and the others
-    have no current values. Without the list of the profile it is not known whether
-    power is missing, so nothing is reported.
+    Only valid records count: a partial one lacks more than power, and the others have
+    no current values. They are a gap like a failed poll and do not start the time anew,
+    since a meter that sends every 3 to 4 s is stale in between. Only power, another
+    profile or no list of its values does.
     """
 
     def __init__(self) -> None:
@@ -24,22 +25,31 @@ class NoPowerWatch:
 
     def lacks_power(self, state: State, profile: ProfileValues | None) -> bool:
         """Take the latest state; return if power is missing for NO_POWER_AFTER."""
-        record = state.record
         if (
             profile is None
-            or record is None
             or not profile.reads_power
-            or not profile.profile_id == state.profile_id == record.profile_id
-            or record.quality is not Quality.VALID
-            or record.sends_power
+            or _power_or_other(state, profile)
         ):
             self._since = None
+            return False
+        if state.record is None or state.record.quality is not Quality.VALID:
             return False
         now = monotonic()
         if self._since is None or now - self._last > NO_POWER_MAX_GAP.total_seconds():
             self._since = now
         self._last = now
         return now - self._since >= NO_POWER_AFTER.total_seconds()
+
+
+def _power_or_other(state: State, profile: ProfileValues) -> bool:
+    """Return if the state has power, or belongs to another profile."""
+    record = state.record
+    if record is None:
+        return state.profile_id != profile.profile_id
+    return (
+        record.sends_power
+        or not profile.profile_id == state.profile_id == record.profile_id
+    )
 
 
 def _no_power_id(device_id: str) -> str:

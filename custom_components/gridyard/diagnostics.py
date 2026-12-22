@@ -27,6 +27,7 @@ async def async_get_config_entry_diagnostics(
     firmware = coordinator.firmware
     state = coordinator.data
     record = state.record
+    profile_values = coordinator.profile_values
     return {
         "entry": {
             "data": async_redact_data(entry.data, TO_REDACT),
@@ -44,6 +45,21 @@ async def async_get_config_entry_diagnostics(
             "detect": None if state.detect is None else asdict(state.detect),
             "meter_hint": state.meter_hint,
             "diag": state.diag,
+        },
+        # What the profile reads; None if the firmware has no list.
+        "profile_values": None
+        if profile_values is None
+        else {
+            "profile_id": profile_values.profile_id,
+            "values": [
+                {
+                    "q": value.quantity,
+                    "t": value.tariff,
+                    "p": value.phase,
+                    "required": value.required,
+                }
+                for value in profile_values.values
+            ],
         },
         "record": None
         if record is None

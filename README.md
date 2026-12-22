@@ -205,7 +205,7 @@ the options and during setup. The device must have received the meter once, so r
 
 ### Repairs
 
-- **No power reading?** The meter sends only its meter readings until it is unlocked with the PIN from your metering
+- **No power reading?** The meter sends no power, usually until it is unlocked with the PIN from your metering
   point operator. The notice appears when a detection finds such a meter, or after 5 minutes without power although
   the meter profile reads it; the latter needs firmware that lists the values of the profile. It explains the steps
   and disappears once power arrives or the profile changes.

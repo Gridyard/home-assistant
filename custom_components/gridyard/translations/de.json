@@ -669,7 +669,7 @@
   "issues": {
     "no_power": {
       "title": "Keine Leistung von {name}?",
-      "description": "Dein Zähler sendet nur die Zählerstände, obwohl dieses Modell auch die Leistung liefern kann. Viele Zähler senden sie erst nach Eingabe einer PIN.\n\n1. Fordere die PIN bei deinem Messstellenbetreiber an.\n2. Gib sie mit einer Taschenlampe am Zähler ein.\n3. Schalte danach im Menü des Zählers die PIN-Abfrage aus, damit die Leistung sichtbar bleibt.\n\nHast du die PIN schon eingegeben, stell im Menü des Zählers „InF“ auf „On“. Die Zählerstände kommen so lange weiter. Dieser Hinweis verschwindet, sobald Leistung ankommt."
+      "description": "Dein Zähler sendet gerade keine Leistung, obwohl dieses Modell sie liefern kann. Viele Zähler senden sie erst nach Eingabe einer PIN.\n\n1. Fordere die PIN bei deinem Messstellenbetreiber an.\n2. Gib sie mit einer Taschenlampe am Zähler ein.\n3. Schalte danach im Menü des Zählers die PIN-Abfrage aus, damit die Leistung sichtbar bleibt.\n\nHast du die PIN schon eingegeben, stell im Menü des Zählers „InF“ auf „On“. Kommt danach immer noch keine Leistung, wähle unter **Konfigurieren** den passenden Zähler. Die Zählerstände kommen so lange weiter. Dieser Hinweis verschwindet, sobald Leistung ankommt."
     },
     "new_meter": {
       "title": "Neuer Zähler an {name}?",

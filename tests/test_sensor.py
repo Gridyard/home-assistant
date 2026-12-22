@@ -10,9 +10,13 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from gridyard import (
     CannotConnect,
+    DeviceError,
     DeviceInfo,
     FirmwareTooOld,
+    GridyardError,
+    InvalidAuth,
     Quality,
+    SessionLost,
     State,
     Value,
 )
@@ -249,17 +253,66 @@ async def test_sensors_after_firmware_update(
     assert mock_gridyard_client.device_info.await_count == 1
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        CannotConnect("refused"),
+        SessionLost("profile-values: session lost again"),
+        InvalidAuth("rejected"),
+    ],
+)
 async def test_profile_values_error(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_gridyard_client: AsyncMock,
+    error: Exception,
 ) -> None:
-    """Test the setup is tried again when the profile cannot be read."""
-    mock_gridyard_client.profile_values.side_effect = CannotConnect("refused")
+    """Test the setup is tried again when the connection fails at the list."""
+    mock_gridyard_client.profile_values.side_effect = error
 
     await setup_integration(hass, mock_config_entry)
 
     assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        GridyardError("profile-values: unexpected response: KeyError('q')"),
+        DeviceError("profile-values: INTERNAL"),
+    ],
+)
+async def test_broken_profile_values(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+) -> None:
+    """Test a broken list does not stop the readings: sensors follow the records."""
+    mock_gridyard_client.profile_values.side_effect = error
+    await setup_integration(hass, mock_config_entry)
+
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(ENERGY_IMPORT).state == "12345.6789"
+    assert "Cannot read which values the meter profile has" in caplog.text
+
+
+async def test_broken_profile_values_after_update(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test new firmware with a broken list does not stop the readings either."""
+    await setup_integration(hass, mock_config_entry)
+    mock_gridyard_client.profile_values.side_effect = GridyardError("unexpected")
+    state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.state.return_value = replace(state, firmware="v0.6.0")
+    await next_update(hass, freezer)
+
+    assert hass.states.get(ENERGY_IMPORT).state == "12345.6789"
+    assert mock_config_entry.runtime_data.device.firmware == "v0.6.0"
 
 
 async def test_sensors_added_later(

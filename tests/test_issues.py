@@ -244,8 +244,22 @@ def silent_meter(mock_gridyard_client: AsyncMock) -> AsyncMock:
         [("power_import", 0), ("power_export", 0)],
         [("power_import", 0)],
         [("power_import", phase) for phase in LINES],
+        [("power", 1)],  # sml-dzg-dws7412-1-g2-1
+        [("power_import", 3)],  # iec-easymeter-q1d
+        [("power", 1), ("power", 2)],
+        [("power_export", 0)],
     ],
-    ids=["total", "phases", "import-export", "import", "import-phases"],
+    ids=[
+        "total",
+        "phases",
+        "import-export",
+        "import",
+        "import-phases",
+        "one-phase",
+        "import-one-phase",
+        "two-phases",
+        "export",
+    ],
 )
 async def test_np1_np4_no_power_for_five_minutes(
     hass: HomeAssistant,
@@ -278,12 +292,10 @@ async def test_np1_np4_no_power_for_five_minutes(
     "keys",
     [
         [],
-        [("power", 1)],
-        [("power", 1), ("power", 2)],
-        [("power_import", 3)],
-        [("power_export", 0)],
+        [("energy_export", 0)],
+        [("voltage", 1), ("reactive_power", 0), ("apparent_power", 0)],
     ],
-    ids=["meter-readings", "one-phase", "two-phases", "import-phase", "export"],
+    ids=["meter-reading", "meter-readings", "other-values"],
 )
 async def test_np2_profile_without_power(
     hass: HomeAssistant,
@@ -292,7 +304,7 @@ async def test_np2_profile_without_power(
     silent_meter: AsyncMock,
     keys: list[tuple[str, int]],
 ) -> None:
-    """Test no issue when the profile does not read the power of the household."""
+    """Test no issue when the profile reads no power."""
     silent_meter.profile_values.return_value = reads(*keys)
     await setup_integration(hass, mock_config_entry)
 
@@ -333,50 +345,77 @@ async def test_np3_meter_sends_power(
     assert no_power_issue(hass) is None
 
 
-@pytest.mark.parametrize(
-    "quality", [quality for quality in Quality if quality is not Quality.VALID]
-)
-async def test_np5_record_not_valid(
+def with_quality(state: State, quality: Quality | None) -> State:
+    """Return state with a record of this quality, or without one."""
+    if quality is None:
+        return replace(state, record=None)
+    return replace(state, record=replace(state.record, quality=quality))
+
+
+# Everything the device reports between two valid records; None is no record.
+NOT_VALID = [None, *(quality for quality in Quality if quality is not Quality.VALID)]
+
+
+@pytest.mark.parametrize("quality", NOT_VALID)
+async def test_np5_never_valid(
     hass: HomeAssistant,
     freezer: FrozenDateTimeFactory,
     mock_config_entry: MockConfigEntry,
     silent_meter: AsyncMock,
-    quality: Quality,
+    quality: Quality | None,
 ) -> None:
-    """Test only valid records count, and any other starts the time anew."""
+    """Test no issue without a valid record, however long it takes."""
     valid = silent_meter.state.return_value
-    other = replace(valid, record=replace(valid.record, quality=quality))
-    silent_meter.state.return_value = other
+    silent_meter.state.return_value = with_quality(valid, quality)
     await setup_integration(hass, mock_config_entry)
+
     await poll(hass, freezer, NO_POWER_AFTER * 2)
+
     assert no_power_issue(hass) is None
 
+
+@pytest.mark.parametrize("quality", NOT_VALID)
+async def test_np5_alternating(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+    quality: Quality | None,
+) -> None:
+    """Test a meter that is stale between its telegrams still gets the issue."""
+    valid = silent_meter.state.return_value
+    other = with_quality(valid, quality)
+    await setup_integration(hass, mock_config_entry)
+
+    for poll_number in range(1, NO_POWER_AFTER // UPDATE_INTERVAL):
+        silent_meter.state.return_value = other if poll_number % 3 else valid
+        await next_update(hass, freezer)
+        assert no_power_issue(hass) is None
     silent_meter.state.return_value = valid
-    await poll(hass, freezer, NO_POWER_AFTER)
-    silent_meter.state.return_value = other
     await next_update(hass, freezer)
+
+    assert no_power_issue(hass) is not None
+
+
+async def test_np5_long_gap(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+) -> None:
+    """Test more than 1 min without a valid record starts the time anew."""
+    valid = silent_meter.state.return_value
+    await setup_integration(hass, mock_config_entry)
+    await poll(hass, freezer, NO_POWER_AFTER - UPDATE_INTERVAL)
+
+    silent_meter.state.return_value = with_quality(valid, Quality.STALE)
+    await poll(hass, freezer, NO_POWER_MAX_GAP)
     silent_meter.state.return_value = valid
     await poll(hass, freezer, NO_POWER_AFTER)
     assert no_power_issue(hass) is None
 
     await next_update(hass, freezer)
     assert no_power_issue(hass) is not None
-
-
-async def test_np5_no_record(
-    hass: HomeAssistant,
-    freezer: FrozenDateTimeFactory,
-    mock_config_entry: MockConfigEntry,
-    silent_meter: AsyncMock,
-) -> None:
-    """Test no issue while the device has no record."""
-    state = silent_meter.state.return_value
-    silent_meter.state.return_value = replace(state, record=None)
-    await setup_integration(hass, mock_config_entry)
-
-    await poll(hass, freezer, NO_POWER_AFTER * 2)
-
-    assert no_power_issue(hass) is None
 
 
 async def test_np6_power_comes_and_goes(

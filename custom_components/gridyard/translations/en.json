@@ -669,7 +669,7 @@
   "issues": {
     "no_power": {
       "title": "No power reading from {name}?",
-      "description": "Your meter sends only its meter readings, although this model can send its current power. Many meters only send it after you enter a PIN.\n\n1. Request the PIN from your metering point operator.\n2. Enter it at the meter with a torch.\n3. Then turn off the PIN prompt in the meter's menu so the power stays visible.\n\nIf you already entered the PIN, set \"InF\" to \"On\" in the meter's menu. The meter readings keep arriving meanwhile. This notice disappears once power arrives."
+      "description": "Your meter is not sending its current power, although this model can. Many meters only send it after you enter a PIN.\n\n1. Request the PIN from your metering point operator.\n2. Enter it at the meter with a torch.\n3. Then turn off the PIN prompt in the meter's menu so the power stays visible.\n\nIf you already entered the PIN, set \"InF\" to \"On\" in the meter's menu. If there is still no power after that, choose the right meter under **Configure**. The meter readings keep arriving meanwhile. This notice disappears once power arrives."
     },
     "new_meter": {
       "title": "New meter at {name}?",

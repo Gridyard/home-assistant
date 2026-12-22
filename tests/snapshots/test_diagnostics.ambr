@@ -29,6 +29,77 @@
       'variant': 'smartmeter-8mb',
       'version': 'v0.6.0',
     }),
+    'profile_values': dict({
+      'profile_id': 'sml-ebz-dd3',
+      'values': list([
+        dict({
+          'p': 0,
+          'q': 'energy_import',
+          'required': False,
+          't': 0,
+        }),
+        dict({
+          'p': 0,
+          'q': 'energy_import',
+          'required': False,
+          't': 1,
+        }),
+        dict({
+          'p': 0,
+          'q': 'energy_import',
+          'required': False,
+          't': 2,
+        }),
+        dict({
+          'p': 0,
+          'q': 'energy_export',
+          'required': False,
+          't': 0,
+        }),
+        dict({
+          'p': 0,
+          'q': 'power',
+          'required': False,
+          't': 0,
+        }),
+        dict({
+          'p': 1,
+          'q': 'power',
+          'required': False,
+          't': 0,
+        }),
+        dict({
+          'p': 2,
+          'q': 'power',
+          'required': False,
+          't': 0,
+        }),
+        dict({
+          'p': 3,
+          'q': 'power',
+          'required': False,
+          't': 0,
+        }),
+        dict({
+          'p': 1,
+          'q': 'voltage',
+          'required': False,
+          't': 0,
+        }),
+        dict({
+          'p': 2,
+          'q': 'voltage',
+          'required': False,
+          't': 0,
+        }),
+        dict({
+          'p': 3,
+          'q': 'voltage',
+          'required': False,
+          't': 0,
+        }),
+      ]),
+    }),
     'record': dict({
       'age_ms': 850,
       'profile_id': 'sml-ebz-dd3',
