@@ -5,6 +5,9 @@ from typing import Final
 
 DOMAIN: Final = "gridyard"
 CONF_SETUP_CODE: Final = "setup_code"
+# Set on the device by its owner; the setup code does not open the local API then. An
+# entry can hold both, and the device says which one it takes.
+CONF_LOCAL_PASSWORD: Final = "local_password"  # noqa: S105 - the key, not a password
 # Fixed polling interval of state; Home Assistant does not allow a configurable one.
 UPDATE_INTERVAL: Final = timedelta(seconds=5)
 # Waits after the device rejected the stored setup code, one per rejection in a row; the
@@ -25,6 +28,9 @@ CONF_MODEL: Final = "model"
 CONF_VALUES: Final = "values"
 # IDs of custom profiles start with this, those of the catalog never do.
 CUSTOM_PROFILE_PREFIX: Final = "custom-"
+# Wait after another device answered at the address of an entry. Each login there takes
+# the session from the entry of that device; discovery updates the address meanwhile.
+OTHER_DEVICE_RETRY_DELAY: Final = timedelta(minutes=5)
 # From this age of the telegram on, the flow names it and offers a new detection. For a
 # meter that the device asks, its interval comes on top.
 CUSTOM_TELEGRAM_FRESH: Final = timedelta(minutes=1)

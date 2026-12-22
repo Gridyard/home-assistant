@@ -10,6 +10,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Setup by host and setup code; Home Assistant checks the code over an encrypted session.
 - Discovery over mDNS (zeroconf), and a new request for the setup code when the device rejects the stored one
   five times in a row. A single rejection can come from another client that logs in at the same moment.
+- The local password of a device that has one, in setup and when it is set, changed or deleted later. Home Assistant
+  asks for it at once, without a login attempt, and keeps the setup code for the case that the password is deleted.
+- Another device at the address of an entry, for example with the same local password, delivers no readings.
 - Meter profile and meter key in setup and options.
 - Meter detection by the device in setup and options, with the key of an encrypted meter and the choice between
   similar meters; removal of the meter in the options.
@@ -24,7 +27,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Firmware update entity with a check of the releases in Gridyard/firmware, which can be switched off. It reads the
   manifest of the hardware variant the device reports and offers only releases for that variant. An install waits
   for the whole trial boot of the device, up to 11 minutes, and a failed one says why the device fell back.
-- Diagnostics download without host, setup code, meter key, readings or the name of an own meter profile.
+- Diagnostics download without host, setup code, local password, meter key, readings or the name of an own meter
+  profile.
 - Reload when the meter profile changes outside the options, for example in the gridyard app.
 - Blueprint *gridyard usage report* for the energy of yesterday, last week or last month as a notification.
 - README: widgets for consumption and costs of today, this week and this month with utility meters, a

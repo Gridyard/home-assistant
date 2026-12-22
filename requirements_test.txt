@@ -3,4 +3,4 @@ ruff==0.16.9
 # habluetooth 10 drops habluetooth.util.recover_adapter, which pytest-homeassistant-custom-component patches.
 habluetooth==9.0.0
 # gridyard 0.3.0 is not on PyPI yet; this commit has it.
-gridyard @ git+https://github.com/Gridyard/python-gridyard@4bc950dec870cd2eb5d7ab9c5b023a3f286f5bf5
+gridyard @ git+https://github.com/Gridyard/python-gridyard@38ba6b25833c01e17b73faee9cca09be56f1fc96

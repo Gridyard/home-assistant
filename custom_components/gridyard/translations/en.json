@@ -20,6 +20,15 @@
           "setup_code": "12 characters. Case, spaces and hyphens do not matter."
         }
       },
+      "local_password": {
+        "description": "This device has its own local password. Enter that password, not the setup code from the label.",
+        "data": {
+          "local_password": "Local password"
+        },
+        "data_description": {
+          "local_password": "10 to 64 characters. Upper and lower case, spaces and hyphens count."
+        }
+      },
       "profile": {
         "description": "Choose the profile of your electricity meter. Type to search by manufacturer and model.",
         "data": {
@@ -39,15 +48,24 @@
         }
       },
       "discovery_confirm": {
-        "description": "Set up {name}? You need the setup code from its label."
+        "description": "Set up {name}? You need the setup code from its label, or its own local password if one was set."
       },
       "reauth_confirm": {
-        "description": "{name} rejected the stored setup code. Enter the code from its label.",
+        "description": "{name} does not accept the stored login any more. Enter the setup code from its label.",
         "data": {
           "setup_code": "Setup code"
         },
         "data_description": {
           "setup_code": "12 characters. Case, spaces and hyphens do not matter."
+        }
+      },
+      "reauth_password": {
+        "description": "{name} takes only its own local password now. Someone set or changed it on the device. Enter that password, not the setup code from the label.\n\nIf nobody knows it, factory reset the device. The setup code then works again.",
+        "data": {
+          "local_password": "Local password"
+        },
+        "data_description": {
+          "local_password": "10 to 64 characters. Upper and lower case, spaces and hyphens count."
         }
       },
       "meter": {
@@ -201,8 +219,10 @@
       "api_unsupported": "The firmware of the device does not support Home Assistant yet. Update the device first.",
       "cannot_connect": "Failed to connect",
       "invalid_auth": "The device rejected the setup code",
+      "invalid_password": "The device rejected the local password. Upper and lower case count",
       "login_paused": "The device takes no login right now, because one failed before. Wait up to 5 minutes, then try again",
       "invalid_setup_code": "A setup code has 12 characters: digits and letters except I, L, O and U",
+      "invalid_local_password": "A local password has 10 to 64 characters without umlauts or accents, and no space at the start or end",
       "unknown": "Unexpected error",
       "invalid_profile": "Choose a profile from the list",
       "invalid_meter_key": "A meter key has 32 hexadecimal characters (0-9, A-F)",
@@ -221,8 +241,8 @@
     "abort": {
       "already_configured": "Device is already configured",
       "api_unsupported": "The firmware of the device does not support Home Assistant yet. Update the device first.",
-      "reauth_successful": "The setup code was updated",
-      "wrong_device": "This setup code belongs to another device",
+      "reauth_successful": "The login was updated",
+      "wrong_device": "Another gridyard device answers at this address. Home Assistant updates the address once it finds the right device on the network",
       "invalid_discovery_info": "The device announced itself without an ID",
       "custom_changed": "The device stores another own profile by now. Close this dialog and open it again"
     },

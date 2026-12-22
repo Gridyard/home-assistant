@@ -14,13 +14,14 @@ from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.gridyard.const import (
+    CONF_LOCAL_PASSWORD,
     CONF_METER_KEY,
     CONF_PROFILE,
     CONF_UPDATE_CHECK,
 )
 
 from . import setup_integration
-from .conftest import DEVICE_ID, HOST, SETUP_CODE
+from .conftest import DEVICE_ID, HOST, PHRASE, SETUP_CODE
 
 
 async def test_diagnostics(
@@ -97,6 +98,26 @@ async def test_diagnostics_without_variant(
     )
 
     assert diagnostics["firmware_release"] is None
+
+
+async def test_diagnostics_local_password(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test the local password is not in the download."""
+    mock_config_entry.add_to_hass(hass)
+    data = {**mock_config_entry.data, CONF_LOCAL_PASSWORD: PHRASE}
+    hass.config_entries.async_update_entry(mock_config_entry, data=data)
+    await setup_integration(hass, mock_config_entry)
+
+    diagnostics = await get_diagnostics_for_config_entry(
+        hass, hass_client, mock_config_entry
+    )
+
+    assert diagnostics["entry"]["data"][CONF_LOCAL_PASSWORD] == "**REDACTED**"
+    assert PHRASE not in json.dumps(diagnostics)
 
 
 async def test_diagnostics_custom_profile(

@@ -15,8 +15,10 @@ from gridyard import (
     GridyardClient,
     GridyardError,
     InvalidAuth,
+    LocalPasswordRequired,
     ProfileValues,
     SessionLost,
+    SetupCodeRequired,
     State,
     fetch_release,
 )
@@ -34,6 +36,7 @@ from .const import (
     DOMAIN,
     FIRMWARE_CHECK_INTERVAL,
     MANIFEST_URL_ENV,
+    OTHER_DEVICE_RETRY_DELAY,
     REJECTED_RETRY_DELAYS,
     UPDATE_INTERVAL,
 )
@@ -41,8 +44,8 @@ from .issues import NoPowerWatch, async_update_issues
 
 _LOGGER = logging.getLogger(__name__)
 
-# Rejections of the stored setup code in a row, per entry ID. Not in the coordinator:
-# every retry of a setup creates a new one.
+# Rejections of the stored code or password in a row, per entry ID. Not in the
+# coordinator: every retry of a setup creates a new one.
 REJECTIONS: HassKey[dict[str, int]] = HassKey(f"{DOMAIN}_rejections")
 
 type GridyardConfigEntry = ConfigEntry[GridyardCoordinator]
@@ -125,6 +128,8 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
         """Read device-info and the values of the profile, for device and sensors."""
         with self._map_errors():
             self.device = await self.client.device_info()
+        self._check_device(self.device.device_id)
+        with self._map_errors():
             self.profile_values = await self._read_profile_values()
 
     async def _async_update_data(self) -> State:
@@ -133,10 +138,12 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
             return self.data
         with self._map_errors():
             state = await self.client.state()
-            if state.firmware != self.device.firmware:
-                # Other firmware may have the list, or other values in the profile.
+        self._check_device(state.device_id)
+        if state.firmware != self.device.firmware:
+            # Other firmware may have the list, or other values in the profile.
+            with self._map_errors():
                 self.profile_values = await self._read_profile_values()
-                self._set_firmware(state.firmware)
+            self._set_firmware(state.firmware)
         if state.profile_id != self.device.profile_id:
             self._reload_for_profile(state.profile_id)
         self._check_firmware(state.variant)
@@ -153,15 +160,19 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
     def _map_errors(self) -> Iterator[None]:
         """Turn library errors into the errors the coordinator expects.
 
-        A rejected setup code asks the user only after several rejections in a row. A
-        device that pauses logins raises LoginPaused, which does not count as one.
+        A rejected login asks the user only after several rejections in a row. A device
+        that pauses logins raises LoginPaused, which does not count as one. If the
+        device takes the one that the entry lacks, only the user can help: ask at once.
         """
         rejections = self.hass.data.setdefault(REJECTIONS, {})
         entry_id = self.config_entry.entry_id
         try:
             yield
+        except (LocalPasswordRequired, SetupCodeRequired) as err:
+            rejections.pop(entry_id, None)
+            raise ConfigEntryAuthFailed(str(err)) from err
         except InvalidAuth as err:
-            msg = "The device rejected the setup code"
+            msg = "The device rejected the login"
             count = rejections.pop(entry_id, 0)
             if count == len(REJECTED_RETRY_DELAYS):
                 raise ConfigEntryAuthFailed(msg) from err
@@ -170,17 +181,28 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
                 # Home Assistant logs only the first of several failed updates, which
                 # can be a lost connection. Neither code nor host belong here.
                 _LOGGER.warning(
-                    "%s rejected the login, trying again before asking for the code",
+                    "%s rejected the login, trying again before asking the user",
                     self.config_entry.title,
                 )
             # During setup Home Assistant ignores the delay and uses its own: 5 s,
             # doubled with every retry.
             delay = REJECTED_RETRY_DELAYS[count].total_seconds()
-            msg = f"{msg}, trying again before asking for it"
+            msg = f"{msg}, trying again before asking the user"
             raise UpdateFailed(msg, retry_after=delay) from err
         except GridyardError as err:
             raise UpdateFailed(str(err)) from err
         rejections.pop(entry_id, None)
+
+    def _check_device(self, device_id: str) -> None:
+        """Refuse another device at the address of the entry.
+
+        A setup code opens only its own device, but several can have the same local
+        password. After a change of addresses the entry would show another meter.
+        """
+        if device_id != self.config_entry.unique_id:
+            msg = "Another gridyard device answers at the address of this entry"
+            delay = OTHER_DEVICE_RETRY_DELAY.total_seconds()
+            raise UpdateFailed(msg, retry_after=delay)
 
     async def _read_profile_values(self) -> ProfileValues | None:
         """Return the values the active profile reads, None if the list is missing.

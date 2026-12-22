@@ -31,6 +31,8 @@ from custom_components.gridyard.const import CONF_SETUP_CODE, DOMAIN
 DEVICE_ID = "sm-0123456789ab"
 HOST = "192.0.2.10"
 SETUP_CODE = "AAAABBBBCCCC"
+# Case, space and hyphen would not survive the normalization of a setup code.
+PHRASE = "Ein-langes Wort 1"
 IMAGE = b"synthetic firmware image"
 # Synthetic release; the address never leaves the test.
 RELEASE = FirmwareRelease(
@@ -120,6 +122,7 @@ def mock_gridyard_client() -> Generator[AsyncMock]:
         patch("custom_components.gridyard.GridyardClient", new=client_class),
     ):
         client = client_class.return_value
+        client.client_class = client_class
         client.device_info.return_value = DeviceInfo.from_json(
             load_json_object_fixture("device-info.json")
         )
@@ -127,6 +130,7 @@ def mock_gridyard_client() -> Generator[AsyncMock]:
             load_json_object_fixture("state.json")
         )
         client.profiles.return_value = CATALOG
+        client.uses_local_password.return_value = False
         # Firmware without custom profiles, unless a test sets it.
         client.supports_custom_profiles.return_value = False
         client.profile_values.side_effect = lambda: profile_values(

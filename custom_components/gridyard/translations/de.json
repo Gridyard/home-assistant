@@ -20,6 +20,15 @@
           "setup_code": "12 Zeichen. Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle."
         }
       },
+      "local_password": {
+        "description": "Dieses Gerät hat ein eigenes lokales Passwort. Gib dieses Passwort ein, nicht den Setup-Code vom Etikett.",
+        "data": {
+          "local_password": "Lokales Passwort"
+        },
+        "data_description": {
+          "local_password": "10 bis 64 Zeichen. Groß- und Kleinschreibung, Leerzeichen und Bindestriche zählen."
+        }
+      },
       "profile": {
         "description": "Wähle das Profil deines Stromzählers. Tippe, um nach Hersteller und Modell zu suchen.",
         "data": {
@@ -39,15 +48,24 @@
         }
       },
       "discovery_confirm": {
-        "description": "{name} einrichten? Du brauchst den Setup-Code vom Etikett."
+        "description": "{name} einrichten? Du brauchst den Setup-Code vom Etikett oder, falls gesetzt, das eigene lokale Passwort."
       },
       "reauth_confirm": {
-        "description": "{name} hat den gespeicherten Setup-Code abgelehnt. Gib den Code vom Etikett ein.",
+        "description": "{name} nimmt die gespeicherte Anmeldung nicht mehr an. Gib den Setup-Code vom Etikett ein.",
         "data": {
           "setup_code": "Setup-Code"
         },
         "data_description": {
           "setup_code": "12 Zeichen. Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle."
+        }
+      },
+      "reauth_password": {
+        "description": "{name} nimmt jetzt nur noch sein eigenes lokales Passwort an. Jemand hat es am Gerät gesetzt oder geändert. Gib dieses Passwort ein, nicht den Setup-Code vom Etikett.\n\nKennt es niemand mehr, setze das Gerät auf Werkseinstellungen zurück. Dann gilt wieder der Setup-Code.",
+        "data": {
+          "local_password": "Lokales Passwort"
+        },
+        "data_description": {
+          "local_password": "10 bis 64 Zeichen. Groß- und Kleinschreibung, Leerzeichen und Bindestriche zählen."
         }
       },
       "meter": {
@@ -201,8 +219,10 @@
       "api_unsupported": "Die Firmware des Geräts unterstützt Home Assistant noch nicht. Aktualisiere zuerst das Gerät.",
       "cannot_connect": "Verbindung fehlgeschlagen",
       "invalid_auth": "Das Gerät hat den Setup-Code abgelehnt",
+      "invalid_password": "Das Gerät hat das lokale Passwort abgelehnt. Groß- und Kleinschreibung zählt",
       "login_paused": "Das Gerät nimmt gerade keine Anmeldung an, weil vorher eine gescheitert ist. Warte bis zu 5 Minuten und versuche es dann erneut",
       "invalid_setup_code": "Ein Setup-Code hat 12 Zeichen: Ziffern und Buchstaben außer I, L, O und U",
+      "invalid_local_password": "Ein lokales Passwort hat 10 bis 64 Zeichen ohne Umlaute und Akzente, ohne Leerzeichen am Anfang oder Ende",
       "unknown": "Unerwarteter Fehler",
       "invalid_profile": "Wähle ein Profil aus der Liste",
       "invalid_meter_key": "Ein Zählerschlüssel hat 32 Hexadezimalzeichen (0–9, A–F)",
@@ -221,8 +241,8 @@
     "abort": {
       "already_configured": "Das Gerät ist bereits eingerichtet",
       "api_unsupported": "Die Firmware des Geräts unterstützt Home Assistant noch nicht. Aktualisiere zuerst das Gerät.",
-      "reauth_successful": "Der Setup-Code wurde aktualisiert",
-      "wrong_device": "Dieser Setup-Code gehört zu einem anderen Gerät",
+      "reauth_successful": "Die Anmeldung wurde aktualisiert",
+      "wrong_device": "Unter dieser Adresse antwortet ein anderes gridyard-Gerät. Home Assistant ändert die Adresse, sobald es das richtige Gerät im Netz findet",
       "invalid_discovery_info": "Das Gerät hat sich ohne Kennung gemeldet",
       "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut"
     },

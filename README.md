@@ -41,7 +41,8 @@ gridyard account, and Home Assistant reads the same values locally.
 1. Home Assistant finds the device on your network and shows it under **Settings → Devices & services**. Select
    **Add**. If it does not appear, add the integration *gridyard* and enter the IP address or host name of the
    device.
-2. Enter the 12-character setup code from the label of the device.
+2. Enter the 12-character setup code from the label of the device. If the device has its own local password, Home
+   Assistant asks for that instead.
 3. If the device has no meter profile yet, let the device detect your meter, or choose it from the list. Detection
    usually takes less than a minute, at most 3 minutes. Encrypted meters also need the 32-character meter key from
    your metering point operator. The device restarts with the profile; Home Assistant waits up to a minute for it.
@@ -57,8 +58,8 @@ gridyard account, and Home Assistant reads the same values locally.
   *Wi-Fi network* and *Wi-Fi signal* (disabled by default). *Wi-Fi network* is the name of the Wi-Fi stored on the
   device, read on setup; it stays unknown without one and with firmware that does not report it.
 - **Firmware update** entity, see [Firmware updates](#firmware-updates).
-- **Diagnostics download** without host, setup code, meter key, readings or the name of an own meter profile; the
-  device ID is shortened. It contains the Wi-Fi name; the log never does.
+- **Diagnostics download** without host, setup code, local password, meter key, readings or the name of an own meter
+  profile; the device ID is shortened. It contains the Wi-Fi name; the log never does.
 
 Home Assistant reads the device every 5 seconds. When the meter delivers no usable data, the value sensors become
 unavailable; the diagnostic sensors say why.
@@ -244,13 +245,15 @@ Switch the check off in the options of the integration; then no request goes to 
 
 ## Security
 
-- The integration and the device talk over an encrypted session (ESP-IDF Security 2) that needs the setup code.
-  Without the code, nobody in your network can read or change the device.
-- The setup code on the label is permanent and cannot be changed. Anyone who knows it, for example a flatmate or a
+- The integration and the device talk over an encrypted session (ESP-IDF Security 2) that needs the setup code
+  or, if one is set, the local password of the device. Without it, nobody in your network can read or change the device.
+- The setup code on the label is permanent and cannot be changed. Newer firmware can have its own local password
+  instead; the setup code then no longer opens the local connection. Home Assistant cannot set it, but asks for it as
+  soon as the device takes nothing else. Anyone who knows it, for example a flatmate or a
   previous owner, can read the values and change the meter profile from inside your Wi-Fi. Keep the label private.
   If you give the device away or get it second-hand, factory reset it and put it on a Wi-Fi the previous owner
   cannot reach.
-- Home Assistant stores the host and the setup code in plain text in its configuration directory
+- Home Assistant stores the host, the setup code and the local password in plain text in its configuration directory
   (`.storage/core.config_entries`), like the credentials of other integrations. Anyone who can read that directory
   can connect to the device in your home network.
 
@@ -262,6 +265,8 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 | --- | --- |
 | The device is not found | Discovery uses mDNS, which does not cross VLANs or subnets. Add the integration by hand with the IP address of the device, and give the device a fixed address in your router |
 | *The device rejected the setup code* | Check the code on the label: 12 characters, no I, L, O or U. Home Assistant asks again for a code that worked before only after five rejections in a row |
+| *The device rejected the local password* | Enter the password that was set on the device, not the code from the label; upper and lower case count. If nobody knows it, factory reset the device: the setup code then works again, and you set up Wi-Fi and meter anew |
+| *Another gridyard device answers at the address of this entry* | The router gave the address to another device. Home Assistant updates the address once it finds the right device; if it does not, give each device a fixed address in your router |
 | *The device takes no login right now* | After a failed login, also of another app, the device refuses every login for up to 5 minutes, even with the right code. Wait, then try again. A device that is already set up needs nothing: Home Assistant keeps trying |
 | *The firmware of the device does not support Home Assistant yet* | Update the firmware of the device |
 | Only the power sensors are unavailable | The meter is probably locked, see *No power reading?* under [Repairs](#repairs) |

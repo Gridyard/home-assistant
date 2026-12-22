@@ -8,11 +8,16 @@ from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_METER_KEY, CONF_SETUP_CODE, CUSTOM_PROFILE_PREFIX
+from .const import (
+    CONF_LOCAL_PASSWORD,
+    CONF_METER_KEY,
+    CONF_SETUP_CODE,
+    CUSTOM_PROFILE_PREFIX,
+)
 from .coordinator import GridyardConfigEntry
 
 # The meter key is never stored in Home Assistant; redacted in case that changes.
-TO_REDACT = {CONF_HOST, CONF_METER_KEY, CONF_SETUP_CODE}
+TO_REDACT = {CONF_HOST, CONF_LOCAL_PASSWORD, CONF_METER_KEY, CONF_SETUP_CODE}
 
 
 def _short(device_id: str) -> str:
@@ -30,7 +35,7 @@ def _model(device: DeviceInfo) -> str | None:
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: GridyardConfigEntry
 ) -> dict[str, Any]:
-    """Return entry, device and state; no code, key, readings or full device_id."""
+    """Return entry, device and state, without secrets, readings and device_id."""
     coordinator = entry.runtime_data
     firmware = coordinator.firmware
     state = coordinator.data
