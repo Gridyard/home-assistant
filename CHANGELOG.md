@@ -12,6 +12,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Meter profile and meter key in setup and options.
 - Meter detection by the device in setup and options, with the key of an encrypted meter and the choice between
   similar meters; removal of the meter in the options.
+- An own meter profile in setup and options, for a meter the device does not know: choose from the values the meter
+  sends. It can be edited, selected again and deleted.
 - Repair issues for a meter that sends no power until it is unlocked with its PIN, after a detection or after
   5 minutes without power, and for a suspected new meter.
 - Sensors for the values the meter profile reads, per tariff and phase, also before the meter sends them; diagnostic

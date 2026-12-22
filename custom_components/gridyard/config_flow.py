@@ -20,6 +20,7 @@ from gridyard import (
     GridyardClient,
     GridyardError,
     InvalidAuth,
+    ProfileValues,
 )
 from homeassistant.config_entries import (
     ConfigFlow,
@@ -40,6 +41,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import GridyardConfigEntry, async_remove_value_sensors
+from .custom import CustomFlowMixin
 from .detect import DetectFlowMixin
 from .issues import async_create_no_power_issue
 from .settings import (
@@ -80,12 +82,12 @@ def device_title(device_id: str) -> str:
     return f"SM-{device_id[-6:].upper()}"
 
 
-class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
+class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DOMAIN):
     """Handle a config flow for gridyard.
 
     Steps: host, setup code, and for a device without profile the meter: detected
     by the device, or the profile from the list, the meter key of an encrypted
-    meter, and the restart of the device with both.
+    meter, and the restart of the device with both; or a custom profile.
     """
 
     VERSION = 1
@@ -226,8 +228,11 @@ class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
     async def async_step_meter(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Offer the detection first and the profile list second."""
-        return self.async_show_menu(step_id="meter", menu_options=["detect", "profile"])
+        """Offer the detection first, the profile list second, a custom one last."""
+        menu_options = ["detect", "profile"]
+        if self._custom_supported:
+            menu_options.append("custom")
+        return self.async_show_menu(step_id="meter", menu_options=menu_options)
 
     async def _async_step_list(self) -> ConfigFlowResult:
         return await self.async_step_profile()
@@ -331,7 +336,7 @@ class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
         async with self._client() as client:
             info = await client.device_info()
             if read_catalog and info.profile_id is None:
-                self._catalog = await client.profiles()
+                await self._async_read_catalog(client)
         return info
 
     async def _async_send(self) -> None:
@@ -350,8 +355,8 @@ class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
             session.detach()
 
 
-class GridyardOptionsFlow(DetectFlowMixin, OptionsFlowWithReload):
-    """Detect, choose or remove the meter of the device, and switch the update check.
+class GridyardOptionsFlow(CustomFlowMixin, DetectFlowMixin, OptionsFlowWithReload):
+    """Detect, choose, create or remove the meter, and switch the update check.
 
     The entry reloads after a change on the device, so device model and sensors
     follow the profile.
@@ -373,14 +378,18 @@ class GridyardOptionsFlow(DetectFlowMixin, OptionsFlowWithReload):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Offer detection, the settings with the profile list, and removal."""
+        """Offer detection, the profile list, a custom profile, and removal."""
         coordinator = self.config_entry.runtime_data
         try:
-            self._catalog = await coordinator.client.profiles()
+            await self._async_read_catalog(coordinator.client)
         except GridyardError:
             return self.async_abort(reason="cannot_connect")
         self._update_check = self.config_entry.options.get(CONF_UPDATE_CHECK, True)
         menu_options = ["detect", "settings"]
+        if self._custom_supported:
+            menu_options.append("custom")
+        if self._custom is not None:
+            menu_options.append("custom_delete")
         if coordinator.data.profile_id is not None:
             menu_options.append("remove")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
@@ -426,6 +435,9 @@ class GridyardOptionsFlow(DetectFlowMixin, OptionsFlowWithReload):
 
     async def _async_step_list(self) -> ConfigFlowResult:
         return await self.async_step_settings()
+
+    def _active_values(self) -> ProfileValues | None:
+        return self.config_entry.runtime_data.profile_values
 
     def _detect_device(self) -> tuple[str, str]:
         return str(self.config_entry.unique_id), self.config_entry.title
@@ -497,6 +509,42 @@ class GridyardOptionsFlow(DetectFlowMixin, OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """End the flow: the firmware cannot remove the meter."""
         return self.async_abort(reason="remove_unsupported")
+
+    async def async_step_custom_delete(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask before deleting the custom profile from the device."""
+        error, self._send_error = self._send_error, None
+        if user_input is not None:
+            return await self.async_step_custom_deleting()
+        return self.async_show_form(
+            step_id="custom_delete",
+            errors={} if error is None else {"base": error},
+            description_placeholders={"model": self._custom.model},
+        )
+
+    async def async_step_custom_deleting(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Delete the custom profile; the device restarts if it reads with it."""
+        coordinator = self.config_entry.runtime_data
+        if self._send_task is None:
+            self._send_task = self.hass.async_create_task(
+                coordinator.client.delete_custom_profile(), eager_start=False
+            )
+        if not self._send_task.done():
+            return self.async_show_progress(
+                step_id="custom_deleting",
+                progress_action="delete_custom",
+                progress_task=self._send_task,
+            )
+        task, self._send_task = self._send_task, None
+        self._send_error = _task_error(task)
+        if self._send_error is not None:
+            return self.async_show_progress_done(next_step_id="custom_delete")
+        # The sensors follow the device only if it read with this profile.
+        self._removed = coordinator.device.profile_id == self._custom.id
+        return self.async_show_progress_done(next_step_id="save")
 
     async def async_step_save(
         self, user_input: dict[str, Any] | None = None

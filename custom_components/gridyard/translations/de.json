@@ -54,7 +54,8 @@
         "description": "Wie soll das Gerät deinen Zähler finden?",
         "menu_options": {
           "detect": "Zähler automatisch erkennen",
-          "profile": "Zähler aus der Liste wählen"
+          "profile": "Zähler aus der Liste wählen",
+          "custom": "Eigenes Zählerprofil anlegen"
         }
       },
       "detect_found": {
@@ -123,6 +124,38 @@
           "detect": "Erneut versuchen",
           "profile": "Zähler aus der Liste wählen"
         }
+      },
+      "detect_unknown": {
+        "description": "Das Gerät empfängt Daten von deinem Zähler, kennt dieses Modell aber noch nicht. Lege aus den Werten, die der Zähler sendet, ein eigenes Profil an, oder wähle deinen Zähler aus der Liste.",
+        "menu_options": {
+          "custom": "Eigenes Zählerprofil anlegen",
+          "profile": "Zähler aus der Liste wählen"
+        }
+      },
+      "custom_no_telegram": {
+        "description": "Das Gerät hat noch keine Daten von deinem Zähler empfangen. Lass zuerst den Zähler erkennen: Das Gerät hört dabei auf den Zähler und findet oft das passende Profil. Wenn nicht, kannst du danach ein eigenes anlegen.",
+        "menu_options": {
+          "detect": "Zähler automatisch erkennen",
+          "profile": "Zähler aus der Liste wählen"
+        }
+      },
+      "custom_no_values": {
+        "description": "Der Zähler sendet Daten, aber keinen Wert mit eindeutiger Bedeutung. Wähle deinen Zähler aus der Liste oder schreib uns mit den Kennzahlen unten.\n\n{codes}",
+        "menu_options": {
+          "detect": "Erneut erkennen",
+          "profile": "Zähler aus der Liste wählen"
+        }
+      },
+      "custom_values": {
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Vergleiche sie mit der Anzeige deines Zählers. Das Gerät speichert ein eigenes Profil; ein neues ersetzt es.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen:\n\n{codes}",
+        "data": {
+          "model": "Name des Zählers",
+          "values": "Werte"
+        },
+        "data_description": {
+          "model": "Zum Beispiel Hersteller und Modell vom Typenschild. Er erscheint als Modell des Geräts.",
+          "values": "Jeder Wert wird ein Sensor. Das Gerät startet mit dem Profil neu, das dauert bis zu einer Minute."
+        }
       }
     },
     "error": {
@@ -138,7 +171,12 @@
       "no_signal": "Das Gerät empfängt nichts vom Zähler. Prüfe, ob der Lesekopf auf der optischen Schnittstelle sitzt und das Kabel nach unten zeigt, oder wähle deinen Zähler aus der Liste",
       "unknown_meter": "Das Gerät empfängt ein Signal, kennt dieses Zählermodell aber noch nicht. Wähle deinen Zähler aus der Liste",
       "detect_unsupported": "Die Firmware des Geräts kann Zähler noch nicht erkennen. Aktualisiere die Firmware oder wähle deinen Zähler aus der Liste",
-      "wrong_meter_key": "Auch mit diesem Schlüssel lässt sich der Zähler nicht lesen. Prüfe den Schlüssel"
+      "wrong_meter_key": "Auch mit diesem Schlüssel lässt sich der Zähler nicht lesen. Prüfe den Schlüssel",
+      "invalid_model": "Gib einen Namen mit höchstens 100 Zeichen ein, ohne Anführungszeichen und Backslash",
+      "no_values": "Wähle mindestens einen Wert",
+      "too_many_values": "Das Gerät liest höchstens 16 Werte",
+      "custom_rejected": "Das Gerät nimmt dieses Profil nicht an. Wähle weniger Werte und versuche es erneut",
+      "busy": "Das Gerät ist mit einem Firmware-Update beschäftigt. Versuche es in ein paar Minuten erneut"
     },
     "abort": {
       "already_configured": "Das Gerät ist bereits eingerichtet",
@@ -159,6 +197,8 @@
         "menu_options": {
           "detect": "Zähler automatisch erkennen",
           "settings": "Zähler wählen und Einstellungen",
+          "custom": "Eigenes Zählerprofil anlegen",
+          "custom_delete": "Eigenes Zählerprofil löschen",
           "remove": "Zähler entfernen"
         }
       },
@@ -244,12 +284,48 @@
           "detect": "Erneut versuchen",
           "settings": "Zähler aus der Liste wählen"
         }
+      },
+      "detect_unknown": {
+        "description": "Das Gerät empfängt Daten von deinem Zähler, kennt dieses Modell aber noch nicht. Lege aus den Werten, die der Zähler sendet, ein eigenes Profil an, oder wähle deinen Zähler aus der Liste.",
+        "menu_options": {
+          "custom": "Eigenes Zählerprofil anlegen",
+          "settings": "Zähler aus der Liste wählen"
+        }
+      },
+      "custom_no_telegram": {
+        "description": "Das Gerät hat noch keine Daten von deinem Zähler empfangen. Lass zuerst den Zähler erkennen: Das Gerät hört dabei auf den Zähler und findet oft das passende Profil. Wenn nicht, kannst du danach ein eigenes anlegen.",
+        "menu_options": {
+          "detect": "Zähler automatisch erkennen",
+          "settings": "Zähler aus der Liste wählen"
+        }
+      },
+      "custom_no_values": {
+        "description": "Der Zähler sendet Daten, aber keinen Wert mit eindeutiger Bedeutung. Wähle deinen Zähler aus der Liste oder schreib uns mit den Kennzahlen unten.\n\n{codes}",
+        "menu_options": {
+          "detect": "Erneut erkennen",
+          "settings": "Zähler aus der Liste wählen"
+        }
+      },
+      "custom_values": {
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Vergleiche sie mit der Anzeige deines Zählers. Das Gerät speichert ein eigenes Profil; ein neues ersetzt es.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen:\n\n{codes}",
+        "data": {
+          "model": "Name des Zählers",
+          "values": "Werte"
+        },
+        "data_description": {
+          "model": "Zum Beispiel Hersteller und Modell vom Typenschild. Er erscheint als Modell des Geräts.",
+          "values": "Jeder Wert wird ein Sensor. Das Gerät startet mit dem Profil neu, das dauert bis zu einer Minute."
+        }
+      },
+      "custom_delete": {
+        "description": "Das Profil {model} vom Gerät löschen? Liest das Gerät damit, startet es neu und liest den Zähler nicht mehr aus, bis du wieder einen Zähler wählst."
       }
     },
     "progress": {
       "send_settings": "Das Gerät startet mit den neuen Einstellungen neu. Das dauert bis zu einer Minute.",
       "detect_meter": "Das Gerät erkennt deinen Zähler. Das dauert meist unter einer Minute, höchstens 3 Minuten. So lange kommen keine Messwerte.",
-      "remove_meter": "Das Gerät startet ohne Zähler neu. Das dauert bis zu einer Minute."
+      "remove_meter": "Das Gerät startet ohne Zähler neu. Das dauert bis zu einer Minute.",
+      "delete_custom": "Das Gerät löscht das Profil. Das dauert bis zu einer Minute."
     },
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen",
@@ -261,7 +337,12 @@
       "no_signal": "Das Gerät empfängt nichts vom Zähler. Prüfe, ob der Lesekopf auf der optischen Schnittstelle sitzt und das Kabel nach unten zeigt, oder wähle deinen Zähler aus der Liste",
       "unknown_meter": "Das Gerät empfängt ein Signal, kennt dieses Zählermodell aber noch nicht. Wähle deinen Zähler aus der Liste",
       "detect_unsupported": "Die Firmware des Geräts kann Zähler noch nicht erkennen. Aktualisiere die Firmware oder wähle deinen Zähler aus der Liste",
-      "wrong_meter_key": "Auch mit diesem Schlüssel lässt sich der Zähler nicht lesen. Prüfe den Schlüssel"
+      "wrong_meter_key": "Auch mit diesem Schlüssel lässt sich der Zähler nicht lesen. Prüfe den Schlüssel",
+      "invalid_model": "Gib einen Namen mit höchstens 100 Zeichen ein, ohne Anführungszeichen und Backslash",
+      "no_values": "Wähle mindestens einen Wert",
+      "too_many_values": "Das Gerät liest höchstens 16 Werte",
+      "custom_rejected": "Das Gerät nimmt dieses Profil nicht an. Wähle weniger Werte und versuche es erneut",
+      "busy": "Das Gerät ist mit einem Firmware-Update beschäftigt. Versuche es in ein paar Minuten erneut"
     },
     "abort": {
       "cannot_connect": "Verbindung fehlgeschlagen",

@@ -9,6 +9,11 @@ CONF_SETUP_CODE: Final = "setup_code"
 UPDATE_INTERVAL: Final = timedelta(seconds=5)
 CONF_PROFILE: Final = "profile"
 CONF_METER_KEY: Final = "meter_key"
+# Name and values of a custom profile.
+CONF_MODEL: Final = "model"
+CONF_VALUES: Final = "values"
+# IDs of custom profiles start with this, those of the catalog never do.
+CUSTOM_PROFILE_PREFIX: Final = "custom-"
 CONF_UPDATE_CHECK: Final = "update_check"
 # Manifest of the device variant in the latest firmware release, read at most every
 # 6 h (assumption).

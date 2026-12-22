@@ -6,6 +6,7 @@ import probatio
 from gridyard import (
     CannotConnect,
     Catalog,
+    ConfigConflict,
     ConfigInvalid,
     GridyardClient,
     GridyardError,
@@ -22,19 +23,26 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
+from .const import CUSTOM_PROFILE_PREFIX
+
 # DLMS key: 32 hex characters, as the gridyard app checks it.
 METER_KEY_PATTERN = re.compile(r"[0-9A-F]{32}")
 METER_KEY_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
 def profile_selector(catalog: Catalog) -> SelectSelector:
-    """Return a searchable list of the profiles, sorted by meter model.
+    """Return a searchable list of the profiles: a custom one, then by meter model.
 
     The frontend searches the list only with custom_value; a typed value that is not
     a profile is rejected by profile_in_catalog().
     """
     profiles = sorted(
-        catalog.profiles, key=lambda profile: (profile.model.casefold(), profile.id)
+        catalog.profiles,
+        key=lambda profile: (
+            not profile.id.startswith(CUSTOM_PROFILE_PREFIX),
+            profile.model.casefold(),
+            profile.id,
+        ),
     )
     options = [
         SelectOptionDict(value=profile.id, label=f"{profile.model} ({profile.id})")
@@ -93,6 +101,8 @@ def settings_error(err: GridyardError) -> str:
         return "profile_unknown"
     if isinstance(err, ConfigInvalid):
         return "invalid_meter_key"
+    if isinstance(err, ConfigConflict):
+        return "busy"
     if isinstance(err, CannotConnect | SessionLost):
         return "cannot_connect"
     # set_profile gave up waiting for the device to report the profile.

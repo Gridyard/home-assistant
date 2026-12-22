@@ -88,6 +88,8 @@ class DetectFlowMixin:
     # Set when a detection returns a result; read only for found, same, ambiguous.
     _detect_status: DetectStatus
     _detect_outcome = ""
+    # Set by CustomFlowMixin.
+    _custom_supported: bool
     _detect_error: str | None = None
     # Profile the device took after a detection found it.
     _detected_profile: str | None = None
@@ -151,6 +153,8 @@ class DetectFlowMixin:
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the step for the result of the detection."""
+        if self._detect_outcome == "unknown" and self._custom_supported:
+            return await self.async_step_detect_unknown()
         if self._detect_outcome in LIST_ERRORS:
             self._send_error = LIST_ERRORS[self._detect_outcome]
             return await self._async_step_list()
@@ -237,6 +241,14 @@ class DetectFlowMixin:
         return self.async_show_form(
             step_id="detect_choose",
             data_schema=probatio.Schema({probatio.Required(CONF_PROFILE): selector}),
+        )
+
+    async def async_step_detect_unknown(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer a custom profile for a meter that sends, but is not in the list."""
+        return self.async_show_menu(
+            step_id="detect_unknown", menu_options=["custom", self.LIST_STEP]
         )
 
     async def async_step_detect_failed(

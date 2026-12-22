@@ -33,14 +33,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from .coordinator import GridyardConfigEntry, GridyardCoordinator
-from .entity import GridyardEntity
+from .entity import GridyardEntity, value_translation
 
 # Coordinator-based platform; the coordinator serializes requests to the device.
 PARALLEL_UPDATES = 0
 
 # Values from records of these qualities are shown; others make the sensors unavailable.
 USABLE_QUALITIES = {Quality.VALID, Quality.PARTIAL}
-PHASES = {1: "L1", 2: "L2", 3: "L3", 4: "N"}
 
 # Quantity, tariff and phase; the total has tariff and phase 0.
 type ValueKey = tuple[str, int, int]
@@ -300,12 +299,6 @@ def _key(value: Value) -> ValueKey:
     return (value.quantity, value.tariff, value.phase)
 
 
-def _translation_key(quantity: str, tariff: int, phase: int) -> str:
-    """Return the name key: the quantity, with a tariff and phase suffix if set."""
-    suffix = ("_tariff" if tariff else "") + ("_phase" if phase else "")
-    return quantity + suffix
-
-
 class GridyardSensor(GridyardEntity, SensorEntity):
     """One value of the meter: quantity, tariff and phase."""
 
@@ -317,11 +310,9 @@ class GridyardSensor(GridyardEntity, SensorEntity):
         self.entity_description = SENSORS[quantity]
         device_id = coordinator.device.device_id
         self._attr_unique_id = f"{device_id}_{quantity}_{tariff}_{phase}"
-        self._attr_translation_key = _translation_key(quantity, tariff, phase)
-        self._attr_translation_placeholders = {
-            "tariff": str(tariff),
-            "phase": PHASES.get(phase, str(phase)),
-        }
+        self._attr_translation_key, self._attr_translation_placeholders = (
+            value_translation(quantity, tariff, phase)
+        )
 
     @property
     def _value(self) -> Value | None:

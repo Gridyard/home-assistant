@@ -127,6 +127,8 @@ def mock_gridyard_client() -> Generator[AsyncMock]:
             load_json_object_fixture("state.json")
         )
         client.profiles.return_value = CATALOG
+        # Firmware without custom profiles, unless a test sets it.
+        client.supports_custom_profiles.return_value = False
         client.profile_values.side_effect = lambda: profile_values(
             client.state.return_value
         )

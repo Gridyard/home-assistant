@@ -175,6 +175,9 @@ Under **Configure** on the integration entry you can:
   If the meter it finds is the one it already reads, nothing changes.
 - **Choose meter and settings:** change the meter profile, set a new meter key and switch the firmware update check
   on or off.
+- **Create your own meter profile**, for a meter that is not in the list; see [below](#your-own-meter-profile).
+- **Delete your own meter profile**, if the device stores one. If the device reads with it, it stops reading the
+  meter until you choose a meter again.
 - **Remove meter:** the device restarts without profile and stops reading the meter; the meter sensors stay
   unavailable until you choose a meter again. The meter key stays on the device.
 
@@ -183,6 +186,22 @@ supports them; older firmware says so and you can still choose the meter from th
 
 If the profile changes elsewhere, for example in the gridyard app, the integration reloads within seconds and its
 sensors follow the new meter. While the options dialog of the device is open, it waits until the dialog closes.
+
+### Your own meter profile
+
+If the detection receives your meter but does not know the model, you can create a profile without new firmware, in
+the options and during setup. The device must have received the meter once, so run the detection first.
+
+1. Home Assistant shows the values the meter sends, with their current reading and code, such as
+   *Power L1: 150 W (1-0:36.7.0)*. Compare them with the display of the meter and choose up to 16.
+2. Enter a name for the meter. The device stores the profile, restarts and reads with it; each value gets a sensor.
+
+- The device stores one own profile. It stays when you choose another meter and is then first in the list. Creating
+  it again starts with the values it reads now.
+- Only values whose code has a clear meaning (OBIS standard) can be chosen; the form lists the others.
+- The device listens at 9600 baud during the detection, so a meter that sends at another speed is not received.
+  Meters with M-Bus or a Kamstrup interface need a profile from the list.
+- This needs firmware that supports it; with older firmware the menu entry is missing.
 
 ### Repairs
 
