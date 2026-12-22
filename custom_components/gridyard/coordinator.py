@@ -10,9 +10,11 @@ from gridyard import (
     MANIFEST_URL,
     DeviceInfo,
     FirmwareRelease,
+    FirmwareTooOld,
     GridyardClient,
     GridyardError,
     InvalidAuth,
+    ProfileValues,
     State,
     fetch_release,
 )
@@ -26,7 +28,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN, FIRMWARE_CHECK_INTERVAL, MANIFEST_URL_ENV, UPDATE_INTERVAL
-from .issues import async_update_issues
+from .issues import NoPowerWatch, async_update_issues
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +80,8 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
 
     config_entry: GridyardConfigEntry
     device: DeviceInfo
+    # Values the active profile reads; None if the firmware predates the list.
+    profile_values: ProfileValues | None = None
     firmware: GridyardFirmwareCoordinator | None = None
     # Set during a firmware update, from the upload to the end of the trial boot (up to
     # 11 min); polling pauses and keeps the last state. The library reads state itself
@@ -102,11 +106,13 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
             update_interval=UPDATE_INTERVAL,
         )
         self.client = client
+        self._no_power = NoPowerWatch()
 
     async def _async_setup(self) -> None:
-        """Read device-info once, for the device registry."""
+        """Read device-info and the values of the profile, for device and sensors."""
         with _map_errors():
             self.device = await self.client.device_info()
+            self.profile_values = await self._read_profile_values()
 
     async def _async_update_data(self) -> State:
         """Read state from the device, except while a firmware upload runs."""
@@ -114,15 +120,28 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
             return self.data
         with _map_errors():
             state = await self.client.state()
-        if state.firmware != self.device.firmware:
-            self._set_firmware(state.firmware)
+            if state.firmware != self.device.firmware:
+                # Other firmware may have the list, or other values in the profile.
+                self.profile_values = await self._read_profile_values()
+                self._set_firmware(state.firmware)
         if state.profile_id != self.device.profile_id:
             self._reload_for_profile(state.profile_id)
         self._check_firmware(state.variant)
         async_update_issues(
-            self.hass, self.device.device_id, self.config_entry.title, state
+            self.hass,
+            self.device.device_id,
+            self.config_entry.title,
+            state,
+            lacks_power=self._no_power.lacks_power(state, self.profile_values),
         )
         return state
+
+    async def _read_profile_values(self) -> ProfileValues | None:
+        """Return the values the active profile reads, None from older firmware."""
+        try:
+            return await self.client.profile_values()
+        except FirmwareTooOld:
+            return None
 
     def _set_firmware(self, firmware: str) -> None:
         """Show a new firmware in the device registry, after any kind of update."""

@@ -1,13 +1,45 @@
 """Repair issues: no power without the PIN of the meter, and a suspected new meter."""
 
-from gridyard import MeterHint, State
+from time import monotonic
+
+from gridyard import MeterHint, ProfileValues, Quality, State
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 
-from .const import DOMAIN, HELP_URL
+from .const import DOMAIN, HELP_URL, NO_POWER_AFTER, NO_POWER_MAX_GAP
 
-# Quantities that show the meter sends power; an unlocked meter sends one of them.
-POWER_QUANTITIES = {"power", "power_import"}
+
+class NoPowerWatch:
+    """Measure how long a meter sends no power although its profile reads it.
+
+    Only valid records count: a partial one lacks more than power, and the others
+    have no current values. Without the list of the profile it is not known whether
+    power is missing, so nothing is reported.
+    """
+
+    def __init__(self) -> None:
+        """Start without a record."""
+        self._since: float | None = None
+        self._last = 0.0
+
+    def lacks_power(self, state: State, profile: ProfileValues | None) -> bool:
+        """Take the latest state; return if power is missing for NO_POWER_AFTER."""
+        record = state.record
+        if (
+            profile is None
+            or record is None
+            or not profile.reads_power
+            or not profile.profile_id == state.profile_id == record.profile_id
+            or record.quality is not Quality.VALID
+            or record.sends_power
+        ):
+            self._since = None
+            return False
+        now = monotonic()
+        if self._since is None or now - self._last > NO_POWER_MAX_GAP.total_seconds():
+            self._since = now
+        self._last = now
+        return now - self._since >= NO_POWER_AFTER.total_seconds()
 
 
 def _no_power_id(device_id: str) -> str:
@@ -43,10 +75,16 @@ def async_create_no_power_issue(
 
 @callback
 def async_update_issues(
-    hass: HomeAssistant, device_id: str, name: str, state: State
+    hass: HomeAssistant, device_id: str, name: str, state: State, *, lacks_power: bool
 ) -> None:
-    """Follow the issues of a device with its latest state."""
+    """Follow the issues of a device with its latest state.
+
+    lacks_power comes from NoPowerWatch; a detection on the device raises the same
+    issue at once.
+    """
     _update_no_power_issue(hass, device_id, state)
+    if lacks_power and state.profile_id is not None:
+        async_create_no_power_issue(hass, device_id, name, state.profile_id)
     _update_new_meter_issue(hass, device_id, name, state)
 
 
@@ -58,10 +96,7 @@ def _update_no_power_issue(hass: HomeAssistant, device_id: str, state: State) ->
         return
     profile_changed = issue.data["profile"] != state.profile_id
     record = state.record
-    has_power = record is not None and any(
-        value.quantity in POWER_QUANTITIES for value in record.values
-    )
-    if profile_changed or has_power:
+    if profile_changed or (record is not None and record.sends_power):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 

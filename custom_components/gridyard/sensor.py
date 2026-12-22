@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
-from gridyard import Quality, Record, Value
+from gridyard import ProfileValues, Quality, Record, Value
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -41,6 +41,10 @@ PARALLEL_UPDATES = 0
 # Values from records of these qualities are shown; others make the sensors unavailable.
 USABLE_QUALITIES = {Quality.VALID, Quality.PARTIAL}
 PHASES = {1: "L1", 2: "L2", 3: "L3", 4: "N"}
+
+# Quantity, tariff and phase; the total has tariff and phase 0.
+type ValueKey = tuple[str, int, int]
+TOTAL_POWER: ValueKey = ("power", 0, 0)
 
 _TOTAL = SensorStateClass.TOTAL_INCREASING
 _MEASUREMENT = SensorStateClass.MEASUREMENT
@@ -237,33 +241,48 @@ async def async_setup_entry(
     entry: GridyardConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the diagnostic sensors and a sensor for every value of the record.
+    """Add the diagnostic sensors and a sensor for every value of the profile.
 
-    Right after setup the device may have no record yet, and a new profile brings
-    other values, so every update checks for values without a sensor.
+    Older firmware does not list the values of the profile; then the records show
+    them. The first record may come later, and new firmware may read more values, so
+    every update checks for values without a sensor.
     """
     coordinator = entry.runtime_data
     async_add_entities(
         GridyardDiagnosticSensor(coordinator, description)
         for description in DIAGNOSTIC_SENSORS
     )
-    known: set[tuple[str, int, int]] = set()
+    known: set[ValueKey] = set()
 
     @callback
     def add_new_sensors() -> None:
-        record = coordinator.data.record
-        if record is None:
-            return
-        new_values = [
-            value
-            for value in _values(record)
-            if value.quantity in SENSORS and _key(value) not in known
+        new_keys = [
+            key
+            for key in _expected_keys(coordinator)
+            if key[0] in SENSORS and key not in known
         ]
-        known.update(_key(value) for value in new_values)
-        async_add_entities(GridyardSensor(coordinator, value) for value in new_values)
+        known.update(new_keys)
+        async_add_entities(GridyardSensor(coordinator, key) for key in new_keys)
 
     add_new_sensors()
     entry.async_on_unload(coordinator.async_add_listener(add_new_sensors))
+
+
+def _expected_keys(coordinator: GridyardCoordinator) -> list[ValueKey]:
+    """Return the values that get a sensor: those of the profile, else of the record."""
+    profile = coordinator.profile_values
+    if profile is not None:
+        return _profile_keys(profile)
+    record = coordinator.data.record
+    return [] if record is None else [_key(value) for value in _values(record)]
+
+
+def _profile_keys(profile: ProfileValues) -> list[ValueKey]:
+    """Return the values of the profile, with the total power if they give one."""
+    keys = [(value.quantity, value.tariff, value.phase) for value in profile.values]
+    if profile.total_power and TOTAL_POWER not in keys:
+        keys.append(TOTAL_POWER)
+    return keys
 
 
 def _values(record: Record) -> tuple[Value, ...]:
@@ -277,7 +296,7 @@ def _values(record: Record) -> tuple[Value, ...]:
     return (*record.values, power)
 
 
-def _key(value: Value) -> tuple[str, int, int]:
+def _key(value: Value) -> ValueKey:
     return (value.quantity, value.tariff, value.phase)
 
 
@@ -290,12 +309,12 @@ def _translation_key(quantity: str, tariff: int, phase: int) -> str:
 class GridyardSensor(GridyardEntity, SensorEntity):
     """One value of the meter: quantity, tariff and phase."""
 
-    def __init__(self, coordinator: GridyardCoordinator, value: Value) -> None:
-        """Initialize the sensor for the quantity, tariff and phase of value."""
+    def __init__(self, coordinator: GridyardCoordinator, key: ValueKey) -> None:
+        """Initialize the sensor for a quantity, tariff and phase."""
         super().__init__(coordinator)
-        self.entity_description = SENSORS[value.quantity]
-        self._value_key = _key(value)
-        quantity, tariff, phase = self._value_key
+        self._value_key = key
+        quantity, tariff, phase = key
+        self.entity_description = SENSORS[quantity]
         device_id = coordinator.device.device_id
         self._attr_unique_id = f"{device_id}_{quantity}_{tariff}_{phase}"
         self._attr_translation_key = _translation_key(quantity, tariff, phase)

@@ -14,6 +14,8 @@ from gridyard import (
     DeviceInfo,
     FirmwareRelease,
     Profile,
+    ProfileValue,
+    ProfileValues,
     State,
 )
 from homeassistant.const import CONF_HOST
@@ -62,6 +64,18 @@ def detect_result(result: DetectResult | None, **changes: Any) -> DetectStatus:
         "candidates": (),
     }
     return DetectStatus(**{**fields, **changes})
+
+
+def profile_values(state: State) -> ProfileValues:
+    """Return a profile that reads exactly the values the meter sends in state."""
+    values = () if state.record is None else state.record.values
+    return ProfileValues(
+        profile_id=state.profile_id,
+        values=tuple(
+            ProfileValue(value.quantity, value.tariff, value.phase, required=False)
+            for value in values
+        ),
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -113,6 +127,9 @@ def mock_gridyard_client() -> Generator[AsyncMock]:
             load_json_object_fixture("state.json")
         )
         client.profiles.return_value = CATALOG
+        client.profile_values.side_effect = lambda: profile_values(
+            client.state.return_value
+        )
         yield client
 
 

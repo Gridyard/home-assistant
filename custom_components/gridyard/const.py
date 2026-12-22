@@ -16,5 +16,10 @@ FIRMWARE_CHECK_INTERVAL: Final = timedelta(hours=6)
 # Development only: a test instance reads the manifest from this address instead;
 # {variant} in it stands for the variant, as in gridyard.MANIFEST_URL.
 MANIFEST_URL_ENV: Final = "GRIDYARD_MANIFEST_URL"
+# Repair issue about missing power: how long the meter sends valid records without power
+# although its profile reads it. A longer gap between two of them starts the time anew;
+# one failed poll does not.
+NO_POWER_AFTER: Final = timedelta(minutes=5)
+NO_POWER_MAX_GAP: Final = timedelta(minutes=1)
 # Help page of the gridyard shop, also linked by the app for the PIN of the meter.
 HELP_URL: Final = "https://gridyard.de/pages/hilfe"

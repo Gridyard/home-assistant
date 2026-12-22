@@ -48,8 +48,9 @@ gridyard account, and Home Assistant reads the same values locally.
 
 ## What you get
 
-- **Sensors** for each value the meter profile provides: energy, power, voltage, current and more, per tariff and
-  phase where the meter reports them.
+- **Sensors** for each value the meter profile reads: energy, power, voltage, current and more, per tariff and
+  phase. A value the meter does not send is unavailable, for example the power until you
+  [unlock the meter with its PIN](#repairs). With older firmware a sensor appears once the meter sends its value.
 - **Power** in W, positive for import, also for a meter that sends none: from import minus export, or from the sum of
   L1 to L3. It needs every value in one unit, else the sensor is missing or unavailable. Import alone gives no *Power*.
 - **Diagnostic sensors:** *Meter* (state of the meter connection), *Data quality*, *Mode*, *Meter profile*,
@@ -185,8 +186,10 @@ sensors follow the new meter. While the options dialog of the device is open, it
 
 ### Repairs
 
-- **No power reading?** The detected meter sends only its meter readings until it is unlocked with the PIN from your
-  metering point operator. The notice explains the steps and disappears once power arrives or the profile changes.
+- **No power reading?** The meter sends only its meter readings until it is unlocked with the PIN from your metering
+  point operator. The notice appears when a detection finds such a meter, or after 5 minutes without power although
+  the meter profile reads it; the latter needs firmware that lists the values of the profile. It explains the steps
+  and disappears once power arrives or the profile changes.
 - **New meter?** The device has read no valid values for 30 minutes although a signal arrives, or the meter reports
   another meter number. Let the device detect the new meter in the options. The notice disappears once the device
   reads valid values again.
@@ -231,6 +234,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 | The device is not found | Discovery uses mDNS, which does not cross VLANs or subnets. Add the integration by hand with the IP address of the device, and give the device a fixed address in your router |
 | *The device rejected the setup code* | Check the code on the label: 12 characters, no I, L, O or U. After a wrong code the device refuses connections for up to 300 seconds, so *Failed to connect* can follow; wait and try again |
 | *The firmware of the device does not support Home Assistant yet* | Update the firmware of the device |
+| Only the power sensors are unavailable | The meter is probably locked, see *No power reading?* under [Repairs](#repairs) |
 | Sensors become unavailable | Check the diagnostic sensor *Meter*. The local API is off in mode *Cloud* and while the setup window of the device is open |
 
 ### Known limitations

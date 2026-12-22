@@ -12,9 +12,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Meter profile and meter key in setup and options.
 - Meter detection by the device in setup and options, with the key of an encrypted meter and the choice between
   similar meters; removal of the meter in the options.
-- Repair issues for a meter that sends no power until it is unlocked with its PIN, and for a suspected new meter.
-- Sensors for the values of the meter profile, per tariff and phase; diagnostic sensors for meter state, data
-  quality, mode, meter profile, Wi-Fi network and Wi-Fi signal.
+- Repair issues for a meter that sends no power until it is unlocked with its PIN, after a detection or after
+  5 minutes without power, and for a suspected new meter.
+- Sensors for the values the meter profile reads, per tariff and phase, also before the meter sends them; diagnostic
+  sensors for meter state, data quality, mode, meter profile, Wi-Fi network and Wi-Fi signal.
 - A power sensor for meters that send power only per phase, or import and export apart.
 - Firmware update entity with a check of the releases in Gridyard/firmware, which can be switched off. It reads the
   manifest of the hardware variant the device reports and offers only releases for that variant. An install waits

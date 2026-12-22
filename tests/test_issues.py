@@ -1,12 +1,27 @@
-"""Test the repair issues: no power without the PIN, and a suspected new meter."""
+"""Test the repair issues: no power without the PIN, and a suspected new meter.
+
+The rows NP1 to NP12 are in matrix.md.
+"""
 
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import AsyncMock
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
-from gridyard import DetectResult, MeterHint, State
+from gridyard import (
+    CannotConnect,
+    DetectResult,
+    FirmwareTooOld,
+    MeterHint,
+    ProfileValue,
+    ProfileValues,
+    Quality,
+    State,
+    Value,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import (
@@ -14,10 +29,16 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.gridyard.const import DOMAIN, UPDATE_INTERVAL
+from custom_components.gridyard.const import (
+    DOMAIN,
+    HELP_URL,
+    NO_POWER_AFTER,
+    NO_POWER_MAX_GAP,
+    UPDATE_INTERVAL,
+)
 
 from . import setup_integration
-from .conftest import DEVICE_ID, detect_result
+from .conftest import DEVICE_ID, detect_result, profile_values
 
 NO_POWER_ISSUE = f"no_power_{DEVICE_ID}"
 NEW_METER_ISSUE = f"new_meter_{DEVICE_ID}"
@@ -167,6 +188,349 @@ async def test_new_meter(
     await next_update(hass, freezer)
 
     assert registry.async_get_issue(DOMAIN, NEW_METER_ISSUE) is None
+
+
+EBZ = "sml-ebz-dd3"
+APATOR = "iec-apator-12ec3"
+LINES = (1, 2, 3)
+
+
+def reads(*keys: tuple[str, int], profile_id: str | None = EBZ) -> ProfileValues:
+    """Return a profile that reads (quantity, phase) besides the meter reading."""
+    return ProfileValues(
+        profile_id=profile_id,
+        values=tuple(
+            ProfileValue(quantity, tariff=0, phase=phase, required=False)
+            for quantity, phase in (("energy_import", 0), *keys)
+        ),
+    )
+
+
+def sends(state: State, *keys: tuple[str, int], value: str = "0") -> State:
+    """Return state whose record has (quantity, phase) besides the meter reading."""
+    values = tuple(
+        Value(quantity, 0, phase, Decimal(value))
+        for quantity, phase in (("energy_import", 0), *keys)
+    )
+    return replace(state, record=replace(state.record, values=values))
+
+
+async def poll(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, duration: timedelta
+) -> None:
+    """Let the coordinator poll for duration."""
+    for _ in range(duration // UPDATE_INTERVAL):
+        await next_update(hass, freezer)
+
+
+@pytest.fixture
+def silent_meter(mock_gridyard_client: AsyncMock) -> AsyncMock:
+    """Return the client of a meter that sends no power although its profile reads it.
+
+    Nothing was detected, so only the time without power can raise the issue.
+    """
+    state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.profile_values.side_effect = None
+    mock_gridyard_client.profile_values.return_value = profile_values(state)
+    mock_gridyard_client.state.return_value = without_power(state)
+    return mock_gridyard_client
+
+
+@pytest.mark.parametrize(
+    "keys",
+    [
+        [("power", 0)],
+        [("power", phase) for phase in LINES],
+        [("power_import", 0), ("power_export", 0)],
+        [("power_import", 0)],
+        [("power_import", phase) for phase in LINES],
+    ],
+    ids=["total", "phases", "import-export", "import", "import-phases"],
+)
+async def test_np1_np4_no_power_for_five_minutes(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+    keys: list[tuple[str, int]],
+) -> None:
+    """Test the issue comes after 5 min, not earlier, and stays."""
+    silent_meter.profile_values.return_value = reads(*keys)
+    await setup_integration(hass, mock_config_entry)
+
+    await poll(hass, freezer, NO_POWER_AFTER - UPDATE_INTERVAL)
+    assert no_power_issue(hass) is None
+
+    await next_update(hass, freezer)
+    issue = no_power_issue(hass)
+    assert issue is not None
+    assert issue.translation_key == "no_power"
+    assert issue.translation_placeholders == {"name": "SM-6789AB"}
+    assert issue.learn_more_url == HELP_URL
+    assert issue.is_persistent is True
+    assert issue.severity is ir.IssueSeverity.WARNING
+
+    await next_update(hass, freezer)
+    assert no_power_issue(hass) == issue
+
+
+@pytest.mark.parametrize(
+    "keys",
+    [
+        [],
+        [("power", 1)],
+        [("power", 1), ("power", 2)],
+        [("power_import", 3)],
+        [("power_export", 0)],
+    ],
+    ids=["meter-readings", "one-phase", "two-phases", "import-phase", "export"],
+)
+async def test_np2_profile_without_power(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+    keys: list[tuple[str, int]],
+) -> None:
+    """Test no issue when the profile does not read the power of the household."""
+    silent_meter.profile_values.return_value = reads(*keys)
+    await setup_integration(hass, mock_config_entry)
+
+    await poll(hass, freezer, NO_POWER_AFTER * 2)
+
+    assert no_power_issue(hass) is None
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ([("power", 0)], [("power", 0)]),
+        ([("power_import", 0)], [("power_import", 0)]),
+        (
+            [("power_import", phase) for phase in LINES],
+            [("power_import", phase) for phase in LINES],
+        ),
+        ([("power", phase) for phase in LINES], [("power", 1)]),
+        ([("power_import", 0), ("power_export", 0)], [("power_export", 0)]),
+    ],
+    ids=["total-0-w", "import-only", "import-phases-only", "one-phase", "export-only"],
+)
+async def test_np3_meter_sends_power(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+    case: tuple[list[tuple[str, int]], list[tuple[str, int]]],
+) -> None:
+    """Test no issue when the meter sends any power: it is not locked."""
+    profile, keys = case
+    silent_meter.profile_values.return_value = reads(*profile)
+    silent_meter.state.return_value = sends(silent_meter.state.return_value, *keys)
+    await setup_integration(hass, mock_config_entry)
+
+    await poll(hass, freezer, NO_POWER_AFTER * 2)
+
+    assert no_power_issue(hass) is None
+
+
+@pytest.mark.parametrize(
+    "quality", [quality for quality in Quality if quality is not Quality.VALID]
+)
+async def test_np5_record_not_valid(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+    quality: Quality,
+) -> None:
+    """Test only valid records count, and any other starts the time anew."""
+    valid = silent_meter.state.return_value
+    other = replace(valid, record=replace(valid.record, quality=quality))
+    silent_meter.state.return_value = other
+    await setup_integration(hass, mock_config_entry)
+    await poll(hass, freezer, NO_POWER_AFTER * 2)
+    assert no_power_issue(hass) is None
+
+    silent_meter.state.return_value = valid
+    await poll(hass, freezer, NO_POWER_AFTER)
+    silent_meter.state.return_value = other
+    await next_update(hass, freezer)
+    silent_meter.state.return_value = valid
+    await poll(hass, freezer, NO_POWER_AFTER)
+    assert no_power_issue(hass) is None
+
+    await next_update(hass, freezer)
+    assert no_power_issue(hass) is not None
+
+
+async def test_np5_no_record(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+) -> None:
+    """Test no issue while the device has no record."""
+    state = silent_meter.state.return_value
+    silent_meter.state.return_value = replace(state, record=None)
+    await setup_integration(hass, mock_config_entry)
+
+    await poll(hass, freezer, NO_POWER_AFTER * 2)
+
+    assert no_power_issue(hass) is None
+
+
+async def test_np6_power_comes_and_goes(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+) -> None:
+    """Test the issue goes with power and comes back only after 5 min without."""
+    silent = silent_meter.state.return_value
+    await setup_integration(hass, mock_config_entry)
+    await poll(hass, freezer, NO_POWER_AFTER)
+    assert no_power_issue(hass) is not None
+
+    silent_meter.state.return_value = sends(silent, ("power", 0))
+    await next_update(hass, freezer)
+    assert no_power_issue(hass) is None
+
+    silent_meter.state.return_value = silent
+    await poll(hass, freezer, NO_POWER_AFTER)
+    assert no_power_issue(hass) is None
+
+    await next_update(hass, freezer)
+    assert no_power_issue(hass) is not None
+
+
+@pytest.mark.parametrize(
+    "case",
+    [(UPDATE_INTERVAL, True), (NO_POWER_MAX_GAP, False)],
+    ids=["one-failed-poll", "longer"],
+)
+async def test_np7_gap(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+    case: tuple[timedelta, bool],
+) -> None:
+    """Test a failed poll does not matter, but a longer gap starts the time anew."""
+    outage, raised = case
+    await setup_integration(hass, mock_config_entry)
+    await poll(hass, freezer, NO_POWER_AFTER - UPDATE_INTERVAL)
+
+    silent_meter.state.side_effect = CannotConnect("refused")
+    await poll(hass, freezer, outage)
+    silent_meter.state.side_effect = None
+    await next_update(hass, freezer)
+
+    assert (no_power_issue(hass) is not None) is raised
+
+
+async def test_np8_older_firmware(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+) -> None:
+    """Test no issue without the list; a detection still raises it."""
+    silent_meter.profile_values.side_effect = FirmwareTooOld("profile-values")
+    await setup_integration(hass, mock_config_entry)
+    await poll(hass, freezer, NO_POWER_AFTER * 2)
+    assert no_power_issue(hass) is None
+
+    await detect_reduced_meter(hass, mock_config_entry, silent_meter)
+
+    assert no_power_issue(hass) is not None
+
+
+async def test_np9_profile_changes(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+) -> None:
+    """Test another profile deletes the issue and gets its own 5 min."""
+    await setup_integration(hass, mock_config_entry)
+    await poll(hass, freezer, NO_POWER_AFTER)
+    assert no_power_issue(hass) is not None
+
+    state = silent_meter.state.return_value
+    silent_meter.state.return_value = replace(
+        state, profile_id=APATOR, record=replace(state.record, profile_id=APATOR)
+    )
+    silent_meter.device_info.return_value = replace(
+        silent_meter.device_info.return_value, profile_id=APATOR
+    )
+    silent_meter.profile_values.return_value = reads(("power", 0), profile_id=APATOR)
+    await next_update(hass, freezer)
+    assert no_power_issue(hass) is None
+
+    await poll(hass, freezer, NO_POWER_AFTER - UPDATE_INTERVAL)
+    assert no_power_issue(hass) is None
+    await next_update(hass, freezer)
+    assert no_power_issue(hass).data == {"profile": APATOR}
+
+
+async def test_np10_list_of_other_profile(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+) -> None:
+    """Test the list of the old profile says nothing about the new one.
+
+    An open options dialog delays the reload that reads the new list.
+    """
+    await setup_integration(hass, mock_config_entry)
+    await hass.config_entries.options.async_init(mock_config_entry.entry_id)
+    state = silent_meter.state.return_value
+    silent_meter.state.return_value = replace(
+        state, profile_id=APATOR, record=replace(state.record, profile_id=APATOR)
+    )
+
+    await poll(hass, freezer, NO_POWER_AFTER * 2)
+
+    assert no_power_issue(hass) is None
+
+
+async def test_np11_issue_survives_reload(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+) -> None:
+    """Test a reload keeps the issue, and power deletes it afterwards."""
+    await setup_integration(hass, mock_config_entry)
+    await poll(hass, freezer, NO_POWER_AFTER)
+
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    await next_update(hass, freezer)
+    assert no_power_issue(hass) is not None
+
+    state = silent_meter.state.return_value
+    silent_meter.state.return_value = sends(state, ("power", 0))
+    await next_update(hass, freezer)
+    assert no_power_issue(hass) is None
+
+
+async def test_np12_ignored(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    silent_meter: AsyncMock,
+) -> None:
+    """Test an issue the user ignores stays ignored while power is missing."""
+    await setup_integration(hass, mock_config_entry)
+    await poll(hass, freezer, NO_POWER_AFTER)
+    ir.async_ignore_issue(hass, DOMAIN, NO_POWER_ISSUE, ignore=True)
+    ignored = no_power_issue(hass)
+    assert ignored.dismissed_version is not None
+
+    await next_update(hass, freezer)
+
+    assert no_power_issue(hass) == ignored
 
 
 @pytest.mark.parametrize("hint", [None, MeterHint.UNKNOWN])
