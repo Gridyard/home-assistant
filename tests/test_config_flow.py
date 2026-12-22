@@ -17,6 +17,7 @@ from gridyard import (
     FirmwareTooOld,
     GridyardError,
     InvalidAuth,
+    LoginPaused,
     ProfileUnknown,
     SessionLost,
 )
@@ -93,6 +94,7 @@ async def test_user_flow(
     [
         (CannotConnect("refused"), "cannot_connect"),
         (InvalidAuth("rejected"), "invalid_auth"),
+        (LoginPaused("paused"), "login_paused"),
         (ApiUnsupported("proto-ver: local API None, expected 1"), "api_unsupported"),
         (RuntimeError("boom"), "unknown"),
     ],

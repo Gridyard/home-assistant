@@ -162,6 +162,7 @@
       "api_unsupported": "Die Firmware des Geräts unterstützt Home Assistant noch nicht. Aktualisiere zuerst das Gerät.",
       "cannot_connect": "Verbindung fehlgeschlagen",
       "invalid_auth": "Das Gerät hat den Setup-Code abgelehnt",
+      "login_paused": "Das Gerät nimmt gerade keine Anmeldung an, weil vorher eine gescheitert ist. Warte bis zu 5 Minuten und versuche es dann erneut",
       "invalid_setup_code": "Ein Setup-Code hat 12 Zeichen: Ziffern und Buchstaben außer I, L, O und U",
       "unknown": "Unerwarteter Fehler",
       "invalid_profile": "Wähle ein Profil aus der Liste",

@@ -5,11 +5,10 @@ from ipaddress import ip_address
 from unittest.mock import AsyncMock
 
 import pytest
-from gridyard import InvalidAuth
+from gridyard import InvalidAuth, LoginPaused
 from homeassistant.config_entries import (
     SOURCE_IGNORE,
     SOURCE_ZEROCONF,
-    ConfigEntryState,
 )
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
@@ -110,21 +109,6 @@ async def test_announcement_without_id(hass: HomeAssistant) -> None:
     assert result["reason"] == "invalid_discovery_info"
 
 
-async def test_rejected_code_starts_reauth(
-    hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
-    mock_gridyard_client: AsyncMock,
-) -> None:
-    """Test a rejected setup code stops the entry and asks for the code again."""
-    mock_gridyard_client.state.side_effect = InvalidAuth("rejected")
-
-    await setup_integration(hass, mock_config_entry)
-
-    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
-    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
-    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
-
-
 async def test_reauth(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
@@ -140,6 +124,12 @@ async def test_reauth(
         result["flow_id"], {CONF_SETUP_CODE: "BBBBCCCCDDDD"}
     )
     assert result["errors"] == {"base": "invalid_auth"}
+
+    mock_gridyard_client.device_info.side_effect = LoginPaused("paused")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SETUP_CODE: "BBBBCCCCDDDD"}
+    )
+    assert result["errors"] == {"base": "login_paused"}
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_SETUP_CODE: "BBBB-CCCC-DDDU"}

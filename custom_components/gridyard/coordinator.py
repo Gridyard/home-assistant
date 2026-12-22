@@ -26,11 +26,22 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util.hass_dict import HassKey
 
-from .const import DOMAIN, FIRMWARE_CHECK_INTERVAL, MANIFEST_URL_ENV, UPDATE_INTERVAL
+from .const import (
+    DOMAIN,
+    FIRMWARE_CHECK_INTERVAL,
+    MANIFEST_URL_ENV,
+    REJECTED_RETRY_DELAYS,
+    UPDATE_INTERVAL,
+)
 from .issues import NoPowerWatch, async_update_issues
 
 _LOGGER = logging.getLogger(__name__)
+
+# Rejections of the stored setup code in a row, per entry ID. Not in the coordinator:
+# every retry of a setup creates a new one.
+REJECTIONS: HassKey[dict[str, int]] = HassKey(f"{DOMAIN}_rejections")
 
 type GridyardConfigEntry = ConfigEntry[GridyardCoordinator]
 
@@ -110,7 +121,7 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
 
     async def _async_setup(self) -> None:
         """Read device-info and the values of the profile, for device and sensors."""
-        with _map_errors():
+        with self._map_errors():
             self.device = await self.client.device_info()
             self.profile_values = await self._read_profile_values()
 
@@ -118,7 +129,7 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
         """Read state from the device, except while a firmware upload runs."""
         if self.updating:
             return self.data
-        with _map_errors():
+        with self._map_errors():
             state = await self.client.state()
             if state.firmware != self.device.firmware:
                 # Other firmware may have the list, or other values in the profile.
@@ -135,6 +146,32 @@ class GridyardCoordinator(DataUpdateCoordinator[State]):
             lacks_power=self._no_power.lacks_power(state, self.profile_values),
         )
         return state
+
+    @contextmanager
+    def _map_errors(self) -> Iterator[None]:
+        """Turn library errors into the errors the coordinator expects.
+
+        A rejected setup code asks the user only after several rejections in a row. A
+        device that pauses logins raises LoginPaused, which does not count as one.
+        """
+        rejections = self.hass.data.setdefault(REJECTIONS, {})
+        entry_id = self.config_entry.entry_id
+        try:
+            yield
+        except InvalidAuth as err:
+            msg = "The device rejected the setup code"
+            count = rejections.pop(entry_id, 0)
+            if count == len(REJECTED_RETRY_DELAYS):
+                raise ConfigEntryAuthFailed(msg) from err
+            rejections[entry_id] = count + 1
+            # During setup Home Assistant ignores the delay and uses its own: 5 s,
+            # doubled with every retry.
+            delay = REJECTED_RETRY_DELAYS[count].total_seconds()
+            msg = f"{msg}, trying again before asking for it"
+            raise UpdateFailed(msg, retry_after=delay) from err
+        except GridyardError as err:
+            raise UpdateFailed(str(err)) from err
+        rejections.pop(entry_id, None)
 
     async def _read_profile_values(self) -> ProfileValues | None:
         """Return the values the active profile reads, None from older firmware."""
@@ -199,15 +236,3 @@ def async_remove_value_sensors(hass: HomeAssistant, entry_id: str) -> None:
     for entry in er.async_entries_for_config_entry(registry, entry_id):
         if entry.domain == Platform.SENSOR and entry.entity_category is None:
             registry.async_remove(entry.entity_id)
-
-
-@contextmanager
-def _map_errors() -> Iterator[None]:
-    """Turn library errors into the errors the coordinator expects."""
-    try:
-        yield
-    except InvalidAuth as err:
-        msg = "The device rejected the setup code"
-        raise ConfigEntryAuthFailed(msg) from err
-    except GridyardError as err:
-        raise UpdateFailed(str(err)) from err

@@ -251,7 +251,8 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 | Problem | What to do |
 | --- | --- |
 | The device is not found | Discovery uses mDNS, which does not cross VLANs or subnets. Add the integration by hand with the IP address of the device, and give the device a fixed address in your router |
-| *The device rejected the setup code* | Check the code on the label: 12 characters, no I, L, O or U. After a wrong code the device refuses connections for up to 300 seconds, so *Failed to connect* can follow; wait and try again |
+| *The device rejected the setup code* | Check the code on the label: 12 characters, no I, L, O or U. Home Assistant asks again for a code that worked before only after five rejections in a row |
+| *The device takes no login right now* | After a failed login, also of another app, the device refuses every login for up to 5 minutes, even with the right code. Wait, then try again. A device that is already set up needs nothing: Home Assistant keeps trying |
 | *The firmware of the device does not support Home Assistant yet* | Update the firmware of the device |
 | Only the power sensors are unavailable | The meter is probably locked, see *No power reading?* under [Repairs](#repairs) |
 | Sensors become unavailable | Check the diagnostic sensor *Meter*. The local API is off in mode *Cloud* and while the setup window of the device is open |

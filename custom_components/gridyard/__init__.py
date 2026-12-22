@@ -8,6 +8,7 @@ from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .const import CONF_SETUP_CODE, CONF_UPDATE_CHECK
 from .coordinator import (
+    REJECTIONS,
     GridyardConfigEntry,
     GridyardCoordinator,
     GridyardFirmwareCoordinator,
@@ -49,5 +50,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: GridyardConfigEntry) ->
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: GridyardConfigEntry) -> None:
-    """Delete the repair issues of the device; the unique ID is its device ID."""
+    """Delete what is kept outside the entry; the unique ID is the device ID."""
     async_delete_issues(hass, str(entry.unique_id))
+    hass.data.get(REJECTIONS, {}).pop(entry.entry_id, None)

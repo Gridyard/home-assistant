@@ -20,6 +20,7 @@ from gridyard import (
     GridyardClient,
     GridyardError,
     InvalidAuth,
+    LoginPaused,
     ProfileValues,
 )
 from homeassistant.config_entries import (
@@ -80,6 +81,15 @@ def normalize_setup_code(setup_code: str) -> str:
 def device_title(device_id: str) -> str:
     """Return the name on the label and in mDNS, such as SM-ABCDEF."""
     return f"SM-{device_id[-6:].upper()}"
+
+
+# Form errors of the setup code step; LoginPaused is a CannotConnect, so it comes first.
+CODE_ERRORS = (
+    (LoginPaused, "login_paused"),
+    (CannotConnect, "cannot_connect"),
+    (InvalidAuth, "invalid_auth"),
+    (ApiUnsupported, "api_unsupported"),
+)
 
 
 class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DOMAIN):
@@ -215,12 +225,9 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
             return None, {CONF_SETUP_CODE: "invalid_setup_code"}
         try:
             return await self._async_read_device(read_catalog=read_catalog), {}
-        except CannotConnect:
-            return None, {"base": "cannot_connect"}
-        except InvalidAuth:
-            return None, {"base": "invalid_auth"}
-        except ApiUnsupported:
-            return None, {"base": "api_unsupported"}
+        except (CannotConnect, InvalidAuth, ApiUnsupported) as err:
+            error = next(key for kind, key in CODE_ERRORS if isinstance(err, kind))
+            return None, {"base": error}
         except Exception:
             _LOGGER.exception("Unexpected exception")
             return None, {"base": "unknown"}

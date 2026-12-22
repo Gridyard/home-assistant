@@ -162,6 +162,7 @@
       "api_unsupported": "The firmware of the device does not support Home Assistant yet. Update the device first.",
       "cannot_connect": "Failed to connect",
       "invalid_auth": "The device rejected the setup code",
+      "login_paused": "The device takes no login right now, because one failed before. Wait up to 5 minutes, then try again",
       "invalid_setup_code": "A setup code has 12 characters: digits and letters except I, L, O and U",
       "unknown": "Unexpected error",
       "invalid_profile": "Choose a profile from the list",

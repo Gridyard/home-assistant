@@ -8,7 +8,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Setup by host and setup code; Home Assistant checks the code over an encrypted session.
-- Discovery over mDNS (zeroconf), and a new request for the setup code when the device rejects the stored one.
+- Discovery over mDNS (zeroconf), and a new request for the setup code when the device rejects the stored one
+  five times in a row. A single rejection can come from another client that logs in at the same moment.
 - Meter profile and meter key in setup and options.
 - Meter detection by the device in setup and options, with the key of an encrypted meter and the choice between
   similar meters; removal of the meter in the options.
