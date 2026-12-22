@@ -199,16 +199,16 @@ in the options and during setup. The device must have received the meter once, s
 2. Home Assistant shows the values the meter sends, with their reading and code, such as
    *Power L1: 150 W (1-0:36.7.0)*. Compare them with the display of the meter and choose up to 16. If the data is
    more than a minute old, the dialog says so and offers to detect the meter again.
-3. Do you feed power into the grid? Then the power must have a minus while you do. Some meters send the direction
-   separately; a profile created here cannot read that yet, so its power would be wrong while you feed in.
-4. Enter a name for the meter. The device stores the profile, restarts and reads with it; each value gets a sensor.
+3. Enter a name for the meter. The device stores the profile, restarts and reads with it; each value gets a sensor.
+4. Do you feed power into the grid? Then the power must have a minus while you do. If it does not, check the sign as
+   described [below](#sign-of-the-power).
 
 - The device stores one own profile. It stays when you choose another meter and is then first in the list. Creating
   another one replaces it.
 - **Edit your own meter profile** changes its name and values. Everything else stays as it is, also values that the
   meter does not send at the moment. If the device stores another own profile by then, for example from the app, the
   dialog says so and overwrites nothing.
-- For a profile that reads the direction separately, the dialog shows the power without a minus. Keep the power
+- For a profile that reads the direction separately, the edit dialog shows the power without a minus. Keep the power
   selected, or the profile loses the direction.
 - Only values whose code has a clear meaning (OBIS standard) can be chosen; the form lists the others. If your meter
   sends none, [report its codes](https://github.com/Gridyard/home-assistant/issues). The page is public, so leave out
@@ -216,6 +216,20 @@ in the options and during setup. The device must have received the meter once, s
 - The device listens at 9600 baud during the detection, so a meter that sends at another speed is not received.
   Meters with M-Bus or a Kamstrup interface only work with a profile from the list.
 - This needs firmware that supports it; with older firmware the menu entry is missing.
+
+#### Sign of the power
+
+Some SML meters send their power without a sign and the direction separately, as a bit in a status word. Without that
+bit your feed-in counts as consumption. While the device reads with your own meter profile, its options have the entry
+**Check the sign of the power**:
+
+1. Choose *I am drawing power: read* while you draw power from the grid. A large appliance such as a kettle helps.
+2. Choose *I am feeding in: read* while you feed in. Keep the dialog open in between; the order does not matter.
+3. Home Assistant compares both and shows the readings with the sign it found. If both are right, store it. The device
+   restarts, and everything else in the profile stays as it is.
+
+It suggests nothing if the readings do not clearly show the direction, for example because only one phase fed in or the
+power was 0 W. Then read both again. If your meter sends the minus itself, the dialog says so.
 
 ### Repairs
 

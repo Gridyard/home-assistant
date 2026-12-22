@@ -169,7 +169,7 @@
         }
       },
       "custom_values": {
-        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Vergleiche sie mit der Anzeige deines Zählers. Das Gerät speichert ein eigenes Profil; ein neues ersetzt es.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben. Fehlt es, stimmen die Werte in dieser Richtung nicht.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Vergleiche sie mit der Anzeige deines Zählers. Das Gerät speichert ein eigenes Profil; ein neues ersetzt es.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben. Fehlt es, stimmen die Werte in dieser Richtung nicht. Manche Zähler senden die Richtung getrennt: Wähle nach dem Speichern in den Optionen des Geräts **Vorzeichen der Leistung prüfen**.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
         "data": {
           "model": "Name des Zählers",
           "values": "Werte"
@@ -211,7 +211,7 @@
         }
       },
       "custom_edit_values": {
-        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben. Fehlt es, wähle in den Optionen des Geräts **Vorzeichen der Leistung prüfen**.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
         "data": {
           "model": "Name des Zählers",
           "values": "Werte"
@@ -222,7 +222,7 @@
         }
       },
       "custom_edit_direction": {
-        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nDie Richtung liest das Gerät getrennt; hier steht die Leistung immer ohne Minus. Lass die Leistung ausgewählt: Ohne sie verliert das Profil die Richtung. Wählst du die Leistung später wieder aus, hat sie beim Einspeisen kein Minus.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nDie Richtung liest das Gerät getrennt; hier steht die Leistung immer ohne Minus. Lass die Leistung ausgewählt: Ohne sie verliert das Profil die Richtung. Wählst du die Leistung später wieder aus, prüfe ihr Vorzeichen erneut.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
         "data": {
           "model": "Name des Zählers",
           "values": "Werte"
@@ -279,6 +279,7 @@
           "settings": "Zähler wählen und Einstellungen",
           "custom_edit": "Eigenes Zählerprofil bearbeiten",
           "custom": "Eigenes Zählerprofil anlegen",
+          "custom_sign": "Vorzeichen der Leistung prüfen",
           "custom_delete": "Eigenes Zählerprofil löschen",
           "remove": "Zähler entfernen"
         }
@@ -391,7 +392,7 @@
         }
       },
       "custom_values": {
-        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Vergleiche sie mit der Anzeige deines Zählers. Das Gerät speichert ein eigenes Profil; ein neues ersetzt es.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben. Fehlt es, stimmen die Werte in dieser Richtung nicht.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Vergleiche sie mit der Anzeige deines Zählers. Das Gerät speichert ein eigenes Profil; ein neues ersetzt es.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben. Fehlt es, stimmen die Werte in dieser Richtung nicht. Manche Zähler senden die Richtung getrennt: Wähle nach dem Speichern in den Optionen des Geräts **Vorzeichen der Leistung prüfen**.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
         "data": {
           "model": "Name des Zählers",
           "values": "Werte"
@@ -436,7 +437,7 @@
         }
       },
       "custom_edit_values": {
-        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nSpeist du Strom ein? Dann muss die Leistung beim Einspeisen ein Minus haben. Fehlt es, wähle in den Optionen des Geräts **Vorzeichen der Leistung prüfen**.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
         "data": {
           "model": "Name des Zählers",
           "values": "Werte"
@@ -447,7 +448,7 @@
         }
       },
       "custom_edit_direction": {
-        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nDie Richtung liest das Gerät getrennt; hier steht die Leistung immer ohne Minus. Lass die Leistung ausgewählt: Ohne sie verliert das Profil die Richtung. Wählst du die Leistung später wieder aus, hat sie beim Einspeisen kein Minus.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
+        "description": "Wähle die Werte, die das Gerät lesen soll, höchstens 16. Alles andere am Profil bleibt, wie es ist. Ein Wert mit – fehlt in den letzten Daten des Zählers; das Gerät liest ihn wieder, sobald der Zähler ihn sendet. Neue Werte des Zählers stehen am Ende und sind nicht ausgewählt.\n\nDie Richtung liest das Gerät getrennt; hier steht die Leistung immer ohne Minus. Lass die Leistung ausgewählt: Ohne sie verliert das Profil die Richtung. Wählst du die Leistung später wieder aus, prüfe ihr Vorzeichen erneut.\n\nDer Zähler sendet außerdem diese Kennzahlen, die sich so nicht lesen lassen. Endet die Liste mit …, sendet er mehr, als das Gerät lesen kann:\n\n{codes}",
         "data": {
           "model": "Name des Zählers",
           "values": "Werte"
@@ -456,6 +457,38 @@
           "model": "Zum Beispiel Hersteller und Modell vom Typenschild. Er erscheint als Modell des Geräts.",
           "values": "Jeder Wert wird ein Sensor. Das Gerät startet mit dem Profil neu, das dauert bis zu einer Minute."
         }
+      },
+      "custom_sign_read": {
+        "description": "Lies zweimal: einmal, während du Strom aus dem Netz beziehst, und einmal, während du einspeist. Zum Bezug hilft ein großer Verbraucher, etwa ein Wasserkocher. Lass diesen Dialog dazwischen offen.\n\n- Beim Bezug: {drawing}\n- Beim Einspeisen: {feeding}",
+        "menu_options": {
+          "custom_sign_drawing": "Ich beziehe gerade: lesen",
+          "custom_sign_feeding": "Ich speise gerade ein: lesen"
+        }
+      },
+      "custom_sign_failed": {
+        "description": "Gerade kam nichts Neues vom Zähler. Prüfe, ob das Gerät in deinem Netz ist und den Zähler empfängt, und versuch es erneut.\n\n- Beim Bezug: {drawing}\n- Beim Einspeisen: {feeding}",
+        "menu_options": {
+          "custom_sign_drawing": "Ich beziehe gerade: lesen",
+          "custom_sign_feeding": "Ich speise gerade ein: lesen"
+        }
+      },
+      "custom_sign_unclear": {
+        "description": "An diesen Werten ist die Richtung nicht eindeutig zu erkennen, deshalb wurde nichts geändert. Lies beide erneut, wenn du sicher beziehst und sicher einspeist.\n\n- Beim Bezug: {drawing}\n- Beim Einspeisen: {feeding}\n\nBleibt es dabei und hat die Leistung beim Einspeisen kein Minus, zählt deine Einspeisung als Bezug.",
+        "menu_options": {
+          "custom_sign_drawing": "Ich beziehe gerade: lesen",
+          "custom_sign_feeding": "Ich speise gerade ein: lesen",
+          "save": "Fertig"
+        }
+      },
+      "custom_sign_found": {
+        "description": "Dein Zähler sendet die Richtung getrennt von der Leistung. Das Gerät kann daraus das Minus machen. Stimmen die beiden Werte so?\n\n- Beim Bezug: {drawing}\n- Beim Einspeisen: {feeding}",
+        "menu_options": {
+          "custom_sign_accept": "Ja, so speichern",
+          "custom_sign": "Nein, neu lesen"
+        }
+      },
+      "custom_sign_store": {
+        "description": "Das Gerät hat die Richtung noch nicht gespeichert. Sende das Formular ab, um es erneut zu versuchen; das Gerät startet dann neu, das dauert bis zu einer Minute."
       }
     },
     "progress": {
@@ -480,13 +513,17 @@
       "too_many_values": "Das Gerät liest höchstens 16 Werte",
       "custom_rejected": "Das Gerät nimmt dieses Profil nicht an. Wähle weniger Werte und versuche es erneut",
       "busy": "Das Gerät ist mit einem Firmware-Update beschäftigt. Versuche es in ein paar Minuten erneut",
-      "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut"
+      "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut",
+      "sign_rejected": "Das Gerät nimmt diese Richtung nicht an. Dein Profil bleibt, wie es war"
     },
     "abort": {
       "cannot_connect": "Verbindung fehlgeschlagen",
       "wrong_device": "Unter dieser Adresse antwortet ein anderes gridyard-Gerät. Home Assistant ändert die Adresse, sobald es das richtige Gerät im Netz findet",
       "remove_unsupported": "Die Firmware des Geräts kann den Zähler noch nicht entfernen. Installiere die neueste Firmware über das Firmware-Update des Geräts und versuch es dann noch einmal.",
-      "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut"
+      "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut",
+      "custom_sign_signed": "Dein Zähler sendet das Minus schon selbst. Du musst nichts einstellen.",
+      "custom_sign_unsupported": "Dein Zähler sendet die Richtung nicht getrennt, es gibt also nichts einzustellen. Hat die Leistung beim Einspeisen kein Minus, zählt deine Einspeisung als Bezug.",
+      "custom_sign_no_power": "Dein eigenes Zählerprofil liest die gesamte Leistung nicht, und nur ihr Vorzeichen wird geprüft. Sendet dein Zähler sie, wähle sie zuerst unter **Eigenes Zählerprofil bearbeiten** aus."
     }
   },
   "entity": {

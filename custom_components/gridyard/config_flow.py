@@ -67,6 +67,7 @@ from .settings import (
     send_settings,
     settings_error,
 )
+from .sign import SignFlowMixin
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -483,7 +484,7 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
             session.detach()
 
 
-class GridyardOptionsFlow(CustomFlowMixin, DetectFlowMixin, OptionsFlowWithReload):
+class GridyardOptionsFlow(SignFlowMixin, DetectFlowMixin, OptionsFlowWithReload):
     """Detect, choose, create or remove the meter, and switch the update check.
 
     The entry reloads after a change on the device, so device model and sensors
@@ -520,6 +521,8 @@ class GridyardOptionsFlow(CustomFlowMixin, DetectFlowMixin, OptionsFlowWithReloa
         self._update_check = self.config_entry.options.get(CONF_UPDATE_CHECK, True)
         menu_options = ["detect", "settings", *self._custom_menu()]
         if self._custom is not None:
+            if coordinator.data.profile_id == self._custom.id:
+                menu_options.append("custom_sign")
             menu_options.append("custom_delete")
         if coordinator.data.profile_id is not None:
             menu_options.append("remove")

@@ -169,7 +169,7 @@
         }
       },
       "custom_values": {
-        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one own profile; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one own profile; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction. Some meters send the direction separately: once the profile is stored, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
         "data": {
           "model": "Name of the meter",
           "values": "Values"
@@ -211,7 +211,7 @@
         }
       },
       "custom_edit_values": {
-        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nDo you feed power into the grid? Then the power must have a minus while you do.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
         "data": {
           "model": "Name of the meter",
           "values": "Values"
@@ -222,7 +222,7 @@
         }
       },
       "custom_edit_direction": {
-        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nThe device reads the direction separately; the power shown here never has a minus. Keep the power selected: without it the profile loses the direction. If you select the power again later, it has no minus while you feed in.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nThe device reads the direction separately; the power shown here never has a minus. Keep the power selected: without it the profile loses the direction. If you select the power again later, check its sign again.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
         "data": {
           "model": "Name of the meter",
           "values": "Values"
@@ -279,6 +279,7 @@
           "settings": "Choose meter and settings",
           "custom_edit": "Edit your own meter profile",
           "custom": "Create your own meter profile",
+          "custom_sign": "Check the sign of the power",
           "custom_delete": "Delete your own meter profile",
           "remove": "Remove meter"
         }
@@ -391,7 +392,7 @@
         }
       },
       "custom_values": {
-        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one own profile; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one own profile; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction. Some meters send the direction separately: once the profile is stored, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
         "data": {
           "model": "Name of the meter",
           "values": "Values"
@@ -436,7 +437,7 @@
         }
       },
       "custom_edit_values": {
-        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nDo you feed power into the grid? Then the power must have a minus while you do.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
         "data": {
           "model": "Name of the meter",
           "values": "Values"
@@ -447,7 +448,7 @@
         }
       },
       "custom_edit_direction": {
-        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nThe device reads the direction separately; the power shown here never has a minus. Keep the power selected: without it the profile loses the direction. If you select the power again later, it has no minus while you feed in.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nThe device reads the direction separately; the power shown here never has a minus. Keep the power selected: without it the profile loses the direction. If you select the power again later, check its sign again.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
         "data": {
           "model": "Name of the meter",
           "values": "Values"
@@ -456,6 +457,38 @@
           "model": "For example manufacturer and model from the type plate. It appears as the device model.",
           "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
         }
+      },
+      "custom_sign_read": {
+        "description": "Read twice: once while you draw power from the grid and once while you feed in. A large appliance such as a kettle helps you draw power. Keep this dialog open in between.\n\n- While drawing: {drawing}\n- While feeding in: {feeding}",
+        "menu_options": {
+          "custom_sign_drawing": "I am drawing power: read",
+          "custom_sign_feeding": "I am feeding in: read"
+        }
+      },
+      "custom_sign_failed": {
+        "description": "Nothing new came from the meter just now. Check that the device is in your network and receives the meter, and try again.\n\n- While drawing: {drawing}\n- While feeding in: {feeding}",
+        "menu_options": {
+          "custom_sign_drawing": "I am drawing power: read",
+          "custom_sign_feeding": "I am feeding in: read"
+        }
+      },
+      "custom_sign_unclear": {
+        "description": "These readings do not clearly show the direction, so nothing was changed. Read both again when you are certain that you are drawing and certain that you are feeding in.\n\n- While drawing: {drawing}\n- While feeding in: {feeding}\n\nIf it stays like this and the power has no minus while you feed in, your feed-in counts as consumption.",
+        "menu_options": {
+          "custom_sign_drawing": "I am drawing power: read",
+          "custom_sign_feeding": "I am feeding in: read",
+          "save": "Done"
+        }
+      },
+      "custom_sign_found": {
+        "description": "Your meter sends the direction separately from the power. The device can turn it into the minus. Are both readings right like this?\n\n- While drawing: {drawing}\n- While feeding in: {feeding}",
+        "menu_options": {
+          "custom_sign_accept": "Yes, store it",
+          "custom_sign": "No, read again"
+        }
+      },
+      "custom_sign_store": {
+        "description": "The device has not stored the direction yet. Submit to try again; it restarts, which takes up to a minute."
       }
     },
     "progress": {
@@ -480,13 +513,17 @@
       "too_many_values": "The device reads at most 16 values",
       "custom_rejected": "The device does not accept this profile. Choose fewer values and try again",
       "busy": "The device is busy with a firmware update. Try again in a few minutes",
-      "custom_changed": "The device stores another own profile by now. Close this dialog and open it again"
+      "custom_changed": "The device stores another own profile by now. Close this dialog and open it again",
+      "sign_rejected": "The device does not accept this direction. Your profile stays as it was"
     },
     "abort": {
       "cannot_connect": "Failed to connect",
       "wrong_device": "Another gridyard device answers at this address. Home Assistant updates the address once it finds the right device on the network",
       "remove_unsupported": "The firmware of the device cannot remove the meter yet. Install the newest firmware with the firmware update of the device, then try again.",
-      "custom_changed": "The device stores another own profile by now. Close this dialog and open it again"
+      "custom_changed": "The device stores another own profile by now. Close this dialog and open it again",
+      "custom_sign_signed": "Your meter already sends the minus itself. There is nothing to set.",
+      "custom_sign_unsupported": "Your meter does not send the direction separately, so there is nothing to set. If the power has no minus while you feed in, your feed-in counts as consumption.",
+      "custom_sign_no_power": "Your own meter profile does not read the total power, the value whose sign is checked. If your meter sends it, select it under **Edit your own meter profile** first."
     }
   },
   "entity": {

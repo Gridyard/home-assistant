@@ -21,6 +21,7 @@ from gridyard import (
     ConfigInvalid,
     CustomProfile,
     CustomProfileChanged,
+    Direction,
     GridyardClient,
     GridyardError,
     Profile,
@@ -75,6 +76,8 @@ class CustomFlowMixin:
     _custom_task: asyncio.Task[CustomProfile] | None = None
     # The stored profile while the user edits it, None for a new one.
     _custom_base: ProfileDefinition | None = None
+    # Direction bit to store with the edit, None to keep that of the profile.
+    _custom_direction: Direction | None = None
     _telegram: Telegram | None = None
     _custom_input: dict[str, Any]
     _custom_errors: dict[str, str]
@@ -134,19 +137,24 @@ class CustomFlowMixin:
         It starts from the definition on the device: the telegram lacks what the meter
         does not send right now, and how the device reads it.
         """
+        if (failed := await self._async_read_base()) is not None:
+            return failed
+        self._custom_input = {
+            CONF_MODEL: self._custom.model,
+            CONF_VALUES: [value_key(value) for value in self._custom_base.values],
+        }
+        return await self._async_read_telegram()
+
+    async def _async_read_base(self) -> ConfigFlowResult | None:
+        """Read the definition of the stored profile; return the step of a failure."""
         try:
             async with self._client() as client:
-                base = await client.profile_definition(self._custom.id)
+                self._custom_base = await client.profile_definition(self._custom.id)
         except ProfileUnknown:
             return self.async_abort(reason="custom_changed")
         except GridyardError:
             return await self.async_step_detect_offline()
-        self._custom_base = base
-        self._custom_input = {
-            CONF_MODEL: self._custom.model,
-            CONF_VALUES: [_key(value) for value in base.values],
-        }
-        return await self._async_read_telegram()
+        return None
 
     async def _async_read_telegram(self) -> ConfigFlowResult:
         """Read the latest telegram; a new profile needs one with clear values."""
@@ -314,10 +322,10 @@ class CustomFlowMixin:
         if self._custom_base is not None:
             for value in self._custom_base.values:
                 code = None if telegram is None else telegram.find(value)
-                choices[_key(value)] = (value, code)
+                choices[value_key(value)] = (value, code)
         if telegram is not None:
             for value, code in telegram.suggestions:
-                choices.setdefault(_key(value), (value, code))
+                choices.setdefault(value_key(value), (value, code))
         return choices
 
     async def async_step_custom_send(
@@ -356,7 +364,9 @@ class CustomFlowMixin:
         values = [value for key, (value, _) in self._choices().items() if key in chosen]
         model = self._custom_input[CONF_MODEL].strip()
         if self._custom_base is not None:
-            definition = self._custom_base.edit(model, values)
+            definition = self._custom_base.edit(
+                model, values, direction=self._custom_direction
+            )
             replaces = self._custom_base.profile_id
         else:
             definition = self._telegram.definition(model, values)
@@ -405,7 +415,7 @@ class CustomFlowMixin:
         return text if unit is None else f"{text} {unit}"
 
 
-def _key(value: ProfileValue) -> str:
+def value_key(value: ProfileValue) -> str:
     """Return the key of a value in the form; a profile has each only once."""
     return f"{value.quantity}-{value.tariff}-{value.phase}"
 

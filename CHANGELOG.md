@@ -22,6 +22,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   sends. It can be edited without losing what the meter does not send at the moment, selected again and deleted; a
   profile that the device stored meanwhile is not overwritten. The dialog names old data and a missing power reading
   before it creates a profile.
+- A check of the sign of the power for an own meter profile, for meters that send the direction only as a bit: it
+  compares a reading while drawing power with one while feeding in and stores the bit once you confirm both readings.
 - Repair issues for a meter that sends no power until it is unlocked with its PIN, after a detection or after
   5 minutes without power, and for a suspected new meter.
 - Sensors for the values the meter profile reads, per tariff and phase, also before the meter sends them; diagnostic

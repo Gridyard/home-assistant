@@ -823,6 +823,7 @@ async def test_delete(
         "settings",
         "custom_edit",
         "custom",
+        *(["custom_sign"] if active else []),
         "custom_delete",
         "remove",
     ]
