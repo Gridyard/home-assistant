@@ -9,7 +9,6 @@ from gridyard import (
     CannotConnect,
     ConfigConflict,
     ConfigInvalid,
-    CustomProfile,
     CustomProfileChanged,
     ProfileDefinition,
     ProfileUnknown,
@@ -24,9 +23,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.gridyard.const import DOMAIN
 
+from .conftest import CUSTOM
 from .test_custom import Options
 
-CUSTOM = CustomProfile("custom-7f4a2e00af0915a5", "Keller")
 STORED = ProfileDefinition(
     CUSTOM.id,
     {"family": "sml", "serial": {"baud": 9600, "format": "8N1"}, "quirks": {"new": 1}},
@@ -61,19 +60,14 @@ DRAWING, FEEDING = telegram(0x10104), telegram(0x10904, "800")
 
 
 @pytest.fixture
-def client(mock_gridyard_client: AsyncMock) -> AsyncMock:
+def client(device_with_custom_profile: AsyncMock) -> AsyncMock:
     """Return the client of a device that reads with its custom profile."""
-    state = mock_gridyard_client.state
-    state.return_value = replace(state.return_value, profile_id=CUSTOM.id)
-    info = mock_gridyard_client.device_info
-    info.return_value = replace(info.return_value, profile_id=CUSTOM.id)
-    mock_gridyard_client.supports_custom_profiles.return_value = True
-    mock_gridyard_client.custom_profile.return_value = CUSTOM
-    mock_gridyard_client.profile_definition.return_value = STORED
-    mock_gridyard_client.set_custom_profile.return_value = replace(
+    client = device_with_custom_profile
+    client.profile_definition.return_value = STORED
+    client.set_custom_profile.return_value = replace(
         CUSTOM, id="custom-0000000000000001"
     )
-    return mock_gridyard_client
+    return client
 
 
 @pytest.fixture

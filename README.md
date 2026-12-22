@@ -231,6 +231,18 @@ bit your feed-in counts as consumption. While the device reads with your own met
 It suggests nothing if the readings do not clearly show the direction, for example because only one phase fed in or the
 power was 0 W. Then read both again. If your meter sends the minus itself, the dialog says so.
 
+#### Suggest your meter for the list
+
+Does your own meter profile work? **Suggest your meter for the list** in the options of the device helps others with the
+same meter: once it is in the firmware, the device recognizes it by itself.
+
+1. Enter manufacturer and model from the type plate, not the meter number.
+2. The dialog shows the whole suggestion: how the device reads the meter, and the codes the meter sends with their unit.
+   It contains no readings, no meter number, no meter key, nothing about your device and not the name of your profile.
+3. Sign in to GitHub and open the link. The form in
+   [Gridyard/firmware](https://github.com/Gridyard/firmware/issues) is filled in; check it and submit it. Home Assistant
+   sends nothing itself. The page is public and shows your GitHub name.
+
 ### Repairs
 
 - **No power reading?** The meter sends no power, usually until it is unlocked with the PIN from your metering

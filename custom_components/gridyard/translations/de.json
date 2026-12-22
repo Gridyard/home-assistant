@@ -280,6 +280,7 @@
           "custom_edit": "Eigenes Zählerprofil bearbeiten",
           "custom": "Eigenes Zählerprofil anlegen",
           "custom_sign": "Vorzeichen der Leistung prüfen",
+          "custom_propose": "Deinen Zähler für die Liste vorschlagen",
           "custom_delete": "Eigenes Zählerprofil löschen",
           "remove": "Zähler entfernen"
         }
@@ -489,6 +490,29 @@
       },
       "custom_sign_store": {
         "description": "Das Gerät hat die Richtung noch nicht gespeichert. Sende das Formular ab, um es erneut zu versuchen; das Gerät startet dann neu, das dauert bis zu einer Minute."
+      },
+      "custom_propose": {
+        "description": "Schlage deinen Zähler für die Liste der Firmware vor, damit das Gerät ihn auch bei anderen erkennt. Im nächsten Schritt siehst du alles, was der Vorschlag enthält, bevor du ihn selbst abschickst.",
+        "data": {
+          "manufacturer": "Hersteller",
+          "model": "Modell"
+        },
+        "data_description": {
+          "manufacturer": "Vom Typenschild, zum Beispiel Holley. Nicht die Zählernummer.",
+          "model": "Vom Typenschild, zum Beispiel DTZ541. Nicht die Zählernummer."
+        }
+      },
+      "custom_propose_link": {
+        "description": "Das ist der ganze Vorschlag: wie das Gerät deinen Zähler liest und welche Kennzahlen der Zähler sendet. Er enthält keine Messwerte, keine Zählernummer, keinen Zählerschlüssel und nichts über dein Gerät.\n\n```json\n{proposal}\n```\n\nHome Assistant sendet nichts. Melde dich zuerst bei GitHub an, [öffne dann das Formular mit diesem Vorschlag]({url}), prüfe es und schick es ab. Die Seite ist öffentlich und zeigt deinen GitHub-Namen.",
+        "menu_options": {
+          "save": "Fertig"
+        }
+      },
+      "custom_propose_copy": {
+        "description": "Das ist der ganze Vorschlag: wie das Gerät deinen Zähler liest und welche Kennzahlen der Zähler sendet. Er enthält keine Messwerte, keine Zählernummer, keinen Zählerschlüssel und nichts über dein Gerät.\n\n```json\n{proposal}\n```\n\nHome Assistant sendet nichts. Der Vorschlag ist zu lang für einen Link: Kopiere ihn, melde dich bei GitHub an, [öffne das Formular]({url}), füge ihn ein und schick es ab. Die Seite ist öffentlich und zeigt deinen GitHub-Namen.",
+        "menu_options": {
+          "save": "Fertig"
+        }
       }
     },
     "progress": {
@@ -514,7 +538,8 @@
       "custom_rejected": "Das Gerät nimmt dieses Profil nicht an. Wähle weniger Werte und versuche es erneut",
       "busy": "Das Gerät ist mit einem Firmware-Update beschäftigt. Versuche es in ein paar Minuten erneut",
       "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut",
-      "sign_rejected": "Das Gerät nimmt diese Richtung nicht an. Dein Profil bleibt, wie es war"
+      "sign_rejected": "Das Gerät nimmt diese Richtung nicht an. Dein Profil bleibt, wie es war",
+      "invalid_plate": "Gib nur an, was auf dem Typenschild steht, höchstens 100 Zeichen und ohne Zählernummer; Anführungszeichen und Backslash sind nicht erlaubt"
     },
     "abort": {
       "cannot_connect": "Verbindung fehlgeschlagen",
@@ -523,7 +548,8 @@
       "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut",
       "custom_sign_signed": "Dein Zähler sendet das Minus schon selbst. Du musst nichts einstellen.",
       "custom_sign_unsupported": "Dein Zähler sendet die Richtung nicht getrennt, es gibt also nichts einzustellen. Hat die Leistung beim Einspeisen kein Minus, zählt deine Einspeisung als Bezug.",
-      "custom_sign_no_power": "Dein eigenes Zählerprofil liest die gesamte Leistung nicht, und nur ihr Vorzeichen wird geprüft. Sendet dein Zähler sie, wähle sie zuerst unter **Eigenes Zählerprofil bearbeiten** aus."
+      "custom_sign_no_power": "Dein eigenes Zählerprofil liest die gesamte Leistung nicht, und nur ihr Vorzeichen wird geprüft. Sendet dein Zähler sie, wähle sie zuerst unter **Eigenes Zählerprofil bearbeiten** aus.",
+      "custom_propose_incomplete": "In den letzten Daten deines Zählers fehlen Kennzahlen, die dein Profil liest: {codes}. Ist der Zähler gesperrt, gib seine PIN ein. Sendet er einen Wert nie, entferne ihn unter **Eigenes Zählerprofil bearbeiten**. Versuch es dann erneut."
     }
   },
   "entity": {

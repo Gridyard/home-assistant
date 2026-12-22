@@ -55,6 +55,7 @@ from .coordinator import GridyardConfigEntry, async_remove_value_sensors
 from .custom import CustomFlowMixin
 from .detect import DetectFlowMixin
 from .issues import async_create_no_power_issue
+from .propose import ProposeFlowMixin
 from .settings import (
     METER_KEY_SELECTOR,
     add_active_profile,
@@ -484,7 +485,9 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
             session.detach()
 
 
-class GridyardOptionsFlow(SignFlowMixin, DetectFlowMixin, OptionsFlowWithReload):
+class GridyardOptionsFlow(
+    SignFlowMixin, ProposeFlowMixin, DetectFlowMixin, OptionsFlowWithReload
+):
     """Detect, choose, create or remove the meter, and switch the update check.
 
     The entry reloads after a change on the device, so device model and sensors
@@ -522,7 +525,7 @@ class GridyardOptionsFlow(SignFlowMixin, DetectFlowMixin, OptionsFlowWithReload)
         menu_options = ["detect", "settings", *self._custom_menu()]
         if self._custom is not None:
             if coordinator.data.profile_id == self._custom.id:
-                menu_options.append("custom_sign")
+                menu_options += ["custom_sign", "custom_propose"]
             menu_options.append("custom_delete")
         if coordinator.data.profile_id is not None:
             menu_options.append("remove")

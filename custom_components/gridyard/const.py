@@ -24,6 +24,7 @@ REJECTED_RETRY_DELAYS: Final = (
 CONF_PROFILE: Final = "profile"
 CONF_METER_KEY: Final = "meter_key"
 # Name and values of a custom profile.
+CONF_MANUFACTURER: Final = "manufacturer"
 CONF_MODEL: Final = "model"
 CONF_VALUES: Final = "values"
 # IDs of custom profiles start with this, those of the catalog never do.
@@ -35,6 +36,10 @@ OTHER_DEVICE_RETRY_DELAY: Final = timedelta(minutes=5)
 # meter that the device asks, its interval comes on top.
 CUSTOM_TELEGRAM_FRESH: Final = timedelta(minutes=1)
 ISSUE_URL: Final = "https://github.com/Gridyard/home-assistant/issues"
+# Form for a meter that is missing in the list; title and proposal are fields of it.
+PROPOSAL_URL: Final = (
+    "https://github.com/Gridyard/firmware/issues/new?template=meter.yml"
+)
 CONF_UPDATE_CHECK: Final = "update_check"
 # Manifest of the device variant in the latest firmware release, read at most every
 # 6 h (assumption).

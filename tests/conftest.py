@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, PropertyMock, patch
 import pytest
 from gridyard import (
     Catalog,
+    CustomProfile,
     DetectPhase,
     DetectResult,
     DetectStatus,
@@ -53,6 +54,9 @@ CATALOG = Catalog(
         Profile(id="sml-ebz-dd3", model="eBZ DD3", rev=1, encrypted=False),
     ),
 )
+
+# Custom profile of a device; the user chose the name.
+CUSTOM = CustomProfile("custom-7f4a2e00af0915a5", "Keller")
 
 
 def detect_result(result: DetectResult | None, **changes: Any) -> DetectStatus:
@@ -148,6 +152,16 @@ def device_without_profile(mock_gridyard_client: AsyncMock) -> AsyncMock:
     )
     state = State.from_json(load_json_object_fixture("state-without-record.json"))
     mock_gridyard_client.state.return_value = replace(state, profile_id=None)
+    return mock_gridyard_client
+
+
+@pytest.fixture
+def device_with_custom_profile(mock_gridyard_client: AsyncMock) -> AsyncMock:
+    """Return the mock client for a device that reads with its custom profile."""
+    for read in (mock_gridyard_client.device_info, mock_gridyard_client.state):
+        read.return_value = replace(read.return_value, profile_id=CUSTOM.id)
+    mock_gridyard_client.supports_custom_profiles.return_value = True
+    mock_gridyard_client.custom_profile.return_value = CUSTOM
     return mock_gridyard_client
 
 

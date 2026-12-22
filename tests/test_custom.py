@@ -42,9 +42,8 @@ from custom_components.gridyard.const import (
 )
 
 from . import setup_integration
-from .conftest import HOST, SETUP_CODE, detect_result, make_config_entry
+from .conftest import CUSTOM, HOST, SETUP_CODE, detect_result, make_config_entry
 
-CUSTOM = CustomProfile("custom-7f4a2e00af0915a5", "Keller")
 # Values in the form: quantity, tariff and phase.
 IMPORT, IMPORT_T1 = "energy_import-0-0", "energy_import-1-0"
 POWER, POWER_L1, POWER_L2 = "power-0-0", "power-0-1", "power-0-2"
@@ -823,7 +822,7 @@ async def test_delete(
         "settings",
         "custom_edit",
         "custom",
-        *(["custom_sign"] if active else []),
+        *(["custom_sign", "custom_propose"] if active else []),
         "custom_delete",
         "remove",
     ]
