@@ -129,6 +129,43 @@ The report is skipped if a day of the period has no statistics, for example whil
 Assistant shows the outage on the device. A report missed while Home Assistant was not running is not sent later.
 The report has no costs; Home Assistant shows them in the energy dashboard.
 
+### Widgets
+
+The gridyard app has widgets for the consumption and costs of today, this week and this month. Home Assistant shows
+the same with its own helpers, a card and the widgets of the Home Assistant app; the integration needs nothing extra.
+
+1. **Consumption:** under **Settings → Devices & services → Helpers → Create helper → Utility Meter**, create three
+   meters with *Energy import* as *Input sensor* and the *Meter reset cycle* *Daily*, *Weekly* and *Monthly*. Turn
+   *Periodically resetting* off: the meter then also counts the energy used while the device or Home Assistant was
+   offline, like the app. The meters take unit and device class from *Energy import*.
+2. **Costs:** set a price for *Energy import* in the [energy dashboard](#energy-dashboard). Home Assistant then adds
+   the sensor *Energy import Cost*; create the same three meters with it as *Input sensor*. Home Assistant only
+   multiplies the energy by the price, so a standing charge, which the app shares out over the period, is missing.
+3. **Bars:** a *Statistics graph* card shows the energy per hour or day from the long-term statistics:
+
+   ```yaml
+   type: statistics-graph
+   title: Consumption today
+   entities:
+     - sensor.sm_xxxxxx_energy_import
+   stat_types:
+     - change
+   period: hour
+   days_to_show: 1
+   chart_type: bar
+   ```
+
+   For a week or a month, set `period: day` and `days_to_show: 7` or `31`. The card counts back from now; with an
+   *Energy date selection* card on the same view and `energy_date_selection: true` it follows the selected day,
+   week or month instead.
+4. **On the phone:** add a widget of the [Home Assistant app](https://companion.home-assistant.io/) with one of the
+   meters: *Entity State* on Android, *Sensors* or *Details* on iOS (*Details* also on the lock screen). Android
+   updates them every 30 minutes while the screen is on by default, iOS about every 15 minutes at best.
+
+Weeks start on Monday and months on the 1st, at 00:00 in the time zone of Home Assistant, like the calendar weeks
+and months of the app; for the same values, Home Assistant needs the time zone of your household. A new meter starts
+at 0, so its first period counts only from its creation.
+
 ### Options
 
 Under **Configure** on the integration entry you can:
