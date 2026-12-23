@@ -14,11 +14,7 @@ rules:
   common-modules: done
   config-flow-test-coverage: done
   config-flow: done
-  dependency-transparency:
-    status: todo
-    comment: |
-      The library gridyard 0.2.0 is not on PyPI yet. Its release workflow publishes it from GitHub Actions
-      with a trusted publisher, for a tagged version.
+  dependency-transparency: done
   docs-actions:
     status: exempt
     comment: The integration provides no actions.
