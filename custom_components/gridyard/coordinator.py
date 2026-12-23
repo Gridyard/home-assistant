@@ -17,6 +17,7 @@ from gridyard import (
     InvalidAuth,
     LocalPasswordRequired,
     ProfileValues,
+    ReleaseNotFound,
     SessionLost,
     SetupCodeRequired,
     State,
@@ -79,13 +80,16 @@ class GridyardFirmwareCoordinator(DataUpdateCoordinator[FirmwareRelease | None])
         self._url = os.environ.get(MANIFEST_URL_ENV, MANIFEST_URL)
 
     async def _async_update_data(self) -> FirmwareRelease | None:
-        """Read the release; a missing or broken manifest: no offer, a log entry."""
+        """Read the release; without one there is no offer, and an error is logged."""
         if self.variant is None:
             return None
         try:
             return await fetch_release(
                 async_get_clientsession(self.hass), self.variant, self._url
             )
+        except ReleaseNotFound:
+            _LOGGER.debug("No firmware release for %s yet", self.variant)
+            return None
         except GridyardError as err:
             msg = f"Firmware manifest: {err}"
             raise UpdateFailed(msg) from err
