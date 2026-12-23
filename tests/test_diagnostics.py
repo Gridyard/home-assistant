@@ -5,6 +5,7 @@ from dataclasses import replace
 from unittest.mock import AsyncMock
 
 import pytest
+from gridyard import CheckCause, CheckResult, SelfCheck
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.diagnostics import (
@@ -80,6 +81,38 @@ async def test_diagnostics_after_meter_key(
 
     assert key not in json.dumps(diagnostics)
     assert key.lower() not in json.dumps(diagnostics)
+
+
+async def test_diagnostics_self_check(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test the self-check is complete, as plain JSON values."""
+    mock_gridyard_client.state.return_value = replace(
+        mock_gridyard_client.state.return_value,
+        check=SelfCheck(
+            result=CheckResult.MISMATCH,
+            tests={"import": CheckResult.MISMATCH, "export": CheckResult.OPEN},
+            cause=CheckCause.SCALE,
+            factor=0.1,
+            direction_bit=None,
+        ),
+    )
+    await setup_integration(hass, mock_config_entry)
+
+    diagnostics = await get_diagnostics_for_config_entry(
+        hass, hass_client, mock_config_entry
+    )
+
+    assert diagnostics["state"]["check"] == {
+        "result": "mismatch",
+        "tests": {"import": "mismatch", "export": "open"},
+        "cause": "scale",
+        "factor": 0.1,
+        "direction_bit": None,
+    }
 
 
 async def test_diagnostics_without_variant(

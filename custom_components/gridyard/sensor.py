@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
-from gridyard import ProfileValues, Quality, Record, Value
+from gridyard import CheckResult, ProfileValues, Quality, Record, Value
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -186,9 +186,17 @@ def _quality(coordinator: GridyardCoordinator) -> str | None:
     return record.quality.value
 
 
+def _self_check(coordinator: GridyardCoordinator) -> str | None:
+    check = coordinator.data.check
+    return None if check is None else _known(check.result, CHECK_RESULTS)
+
+
 METER_STATES = ["not_selected", "no_signal", "invalid", "partial", "valid", "stale"]
 QUALITIES = [quality.value for quality in Quality if quality is not Quality.UNKNOWN]
 MODES = ["local", "cloud", "cloud_local"]
+CHECK_RESULTS = [
+    result.value for result in CheckResult if result is not CheckResult.UNKNOWN
+]
 
 DIAGNOSTIC_SENSORS: tuple[GridyardDiagnosticDescription, ...] = (
     GridyardDiagnosticDescription(
@@ -216,6 +224,14 @@ DIAGNOSTIC_SENSORS: tuple[GridyardDiagnosticDescription, ...] = (
         key="profile",
         translation_key="profile",
         value_fn=lambda coordinator: coordinator.device.profile_id,
+    ),
+    GridyardDiagnosticDescription(
+        key="self_check",
+        translation_key="self_check",
+        device_class=SensorDeviceClass.ENUM,
+        options=CHECK_RESULTS,
+        entity_registry_enabled_default=False,
+        value_fn=_self_check,
     ),
     GridyardDiagnosticDescription(
         key="rssi",
@@ -338,7 +354,7 @@ class GridyardSensor(GridyardEntity, SensorEntity):
 
 
 class GridyardDiagnosticSensor(GridyardEntity, SensorEntity):
-    """State of the device for diagnosis: meter, quality, mode, profile, Wi-Fi."""
+    """State of the device for diagnosis: meter, self-check, mode, profile, Wi-Fi."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     entity_description: GridyardDiagnosticDescription

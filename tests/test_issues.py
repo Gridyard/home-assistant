@@ -1,6 +1,6 @@
 """Test the repair issues: no power without the PIN, and what the device noticed.
 
-The rows NP1 to NP12 and NM1 to NM9 are in matrix.md.
+The rows NP1 to NP12, NM1 to NM9 and SC1 to SC15 are in matrix.md.
 """
 
 from collections.abc import Callable
@@ -13,6 +13,8 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from gridyard import (
     CannotConnect,
+    CheckCause,
+    CheckResult,
     DetectResult,
     FirmwareTooOld,
     MeterHint,
@@ -20,6 +22,7 @@ from gridyard import (
     ProfileValue,
     ProfileValues,
     Quality,
+    SelfCheck,
     State,
     Value,
 )
@@ -648,6 +651,248 @@ async def test_nm9_deleted_with_entry(
     )
     await setup_integration(hass, mock_config_entry)
 
+    await hass.config_entries.async_remove(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert issues(hass) == {}
+
+
+def self_check(
+    result: CheckResult = CheckResult.MISMATCH,
+    cause: CheckCause | None = None,
+    factor: float | None = None,
+) -> SelfCheck:
+    """Return a self-check of the device with the fields the issue uses."""
+    return SelfCheck(
+        result=result, tests={}, cause=cause, factor=factor, direction_bit=None
+    )
+
+
+def mismatch_issue(hass: HomeAssistant) -> ir.IssueEntry | None:
+    """Return the issue about values that do not fit together, if raised."""
+    return ir.async_get(hass).async_get_issue(DOMAIN, f"mismatch_{DEVICE_ID}")
+
+
+@pytest.fixture
+async def mismatch(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> State:
+    """Set up a device that reports a mismatch; return its state."""
+    state = replace(mock_gridyard_client.state.return_value, check=self_check())
+    mock_gridyard_client.state.return_value = state
+    await setup_integration(hass, mock_config_entry)
+    assert mismatch_issue(hass) is not None
+    return state
+
+
+@pytest.mark.parametrize(
+    ("cause", "factor", "key", "times"),
+    [
+        pytest.param(CheckCause.SCALE, 10.0, "mismatch_too_high", "10", id="SC1"),
+        pytest.param(
+            CheckCause.SCALE, 1e6, "mismatch_too_high", "1000000", id="SC1-max"
+        ),
+        pytest.param(CheckCause.SCALE, 0.1, "mismatch_too_low", "10", id="SC2"),
+        pytest.param(CheckCause.SCALE, 0.001, "mismatch_too_low", "1000", id="SC2-kW"),
+        pytest.param(
+            CheckCause.SCALE, 1e-6, "mismatch_too_low", "1000000", id="SC2-max"
+        ),
+        pytest.param(CheckCause.SIGN, None, "mismatch_sign", None, id="SC3"),
+        pytest.param(CheckCause.SWAPPED, None, "mismatch_swapped", None, id="SC4"),
+        pytest.param(CheckCause.UNKNOWN, None, "mismatch_unknown", None, id="SC5"),
+        pytest.param(None, None, "mismatch_unknown", None, id="SC5-none"),
+        pytest.param(
+            CheckCause.SCALE, None, "mismatch_unknown", None, id="SC5-no-factor"
+        ),
+        pytest.param(CheckCause.SCALE, 1.0, "mismatch_unknown", None, id="SC5-one"),
+        pytest.param(CheckCause.SCALE, 0.0, "mismatch_unknown", None, id="SC5-zero"),
+    ],
+)
+async def test_mismatch_cause(  # noqa: PLR0913, PLR0917
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    cause: CheckCause | None,
+    factor: float | None,
+    key: str,
+    times: str | None,
+) -> None:
+    """Test the issue names the likely cause, and the factor in whole numbers."""
+    mock_gridyard_client.state.return_value = replace(
+        mock_gridyard_client.state.return_value,
+        check=self_check(cause=cause, factor=factor),
+    )
+
+    await setup_integration(hass, mock_config_entry)
+
+    issue = mismatch_issue(hass)
+    assert issue is not None
+    assert issue.translation_key == key
+    placeholders = {"name": "SM-6789AB"} | ({"factor": times} if times else {})
+    assert issue.translation_placeholders == placeholders
+    assert issue.is_fixable is False
+    assert issue.is_persistent is True
+
+
+@pytest.mark.parametrize(
+    "check",
+    [
+        None,
+        *(
+            self_check(result)
+            for result in CheckResult
+            if result is not CheckResult.MISMATCH
+        ),
+    ],
+    ids=lambda check: "none" if check is None else check.result.value,
+)
+async def test_sc6_no_mismatch(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    check: SelfCheck | None,
+) -> None:
+    """Test no issue for any other result and without a self-check."""
+    mock_gridyard_client.state.return_value = replace(
+        mock_gridyard_client.state.return_value, check=check
+    )
+
+    await setup_integration(hass, mock_config_entry)
+
+    assert issues(hass) == {}
+
+
+@pytest.mark.parametrize(
+    ("check", "stays"),
+    [
+        pytest.param(self_check(CheckResult.OK), False, id="SC7"),
+        pytest.param(self_check(CheckResult.NOT_CHECKABLE), False, id="SC8"),
+        pytest.param(self_check(CheckResult.OPEN), True, id="SC9"),
+        pytest.param(None, True, id="SC10"),
+        pytest.param(self_check(CheckResult.UNKNOWN), True, id="SC10-unknown"),
+    ],
+)
+async def test_mismatch_ends(  # noqa: PLR0913
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_gridyard_client: AsyncMock,
+    mismatch: State,
+    check: SelfCheck | None,
+    *,
+    stays: bool,
+) -> None:
+    """Test which results delete the issue."""
+    before = mismatch_issue(hass)
+
+    mock_gridyard_client.state.return_value = replace(mismatch, check=check)
+    await next_update(hass, freezer)
+
+    assert mismatch_issue(hass) == (before if stays else None)
+
+
+async def test_sc9_restart_of_the_device(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_gridyard_client: AsyncMock,
+    mismatch: State,
+) -> None:
+    """Test mismatch, open, mismatch keeps an issue the user ignores."""
+    issue_id = mismatch_issue(hass).issue_id
+    ir.async_ignore_issue(hass, DOMAIN, issue_id, ignore=True)
+    ignored = mismatch_issue(hass)
+    assert ignored.dismissed_version is not None
+
+    for result in (CheckResult.OPEN, CheckResult.MISMATCH):
+        mock_gridyard_client.state.return_value = replace(
+            mismatch, check=self_check(result)
+        )
+        await next_update(hass, freezer)
+
+        assert mismatch_issue(hass) == ignored
+
+
+@pytest.mark.parametrize("profile_id", ["sml-other", None])
+async def test_sc11_profile_changes(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_gridyard_client: AsyncMock,
+    mismatch: State,
+    profile_id: str | None,
+) -> None:
+    """Test another profile or none deletes the issue; the check starts anew."""
+    check = None if profile_id is None else self_check(CheckResult.OPEN)
+    mock_gridyard_client.state.return_value = replace(
+        mismatch, profile_id=profile_id, check=check
+    )
+    await next_update(hass, freezer)
+
+    assert mismatch_issue(hass) is None
+
+
+async def test_sc12_other_profile_does_not_fit_either(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_gridyard_client: AsyncMock,
+    mismatch: State,
+) -> None:
+    """Test ignoring the issue does not hide the one of another profile."""
+    issue_id = mismatch_issue(hass).issue_id
+    ir.async_ignore_issue(hass, DOMAIN, issue_id, ignore=True)
+
+    mock_gridyard_client.state.return_value = replace(mismatch, profile_id="sml-other")
+    await next_update(hass, freezer)
+
+    issue = mismatch_issue(hass)
+    assert issue is not None
+    assert issue.dismissed_version is None
+    assert issue.data == {"profile": "sml-other"}
+
+
+async def test_sc13_cause_changes(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_gridyard_client: AsyncMock,
+    mismatch: State,
+) -> None:
+    """Test the text follows the cause, and an ignored issue stays ignored."""
+    issue_id = mismatch_issue(hass).issue_id
+    ir.async_ignore_issue(hass, DOMAIN, issue_id, ignore=True)
+
+    mock_gridyard_client.state.return_value = replace(
+        mismatch, check=self_check(cause=CheckCause.SWAPPED)
+    )
+    await next_update(hass, freezer)
+
+    issue = mismatch_issue(hass)
+    assert issue.translation_key == "mismatch_swapped"
+    assert issue.dismissed_version is not None
+
+
+async def test_sc14_reload_while_open(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    mismatch: State,
+) -> None:
+    """Test the issue outlives a reload while the device reports open."""
+    before = mismatch_issue(hass)
+    mock_gridyard_client.state.return_value = replace(
+        mismatch, check=self_check(CheckResult.OPEN)
+    )
+
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mismatch_issue(hass) == before
+
+
+@pytest.mark.usefixtures("mismatch")
+async def test_sc15_deleted_with_entry(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test removing the entry deletes the issue."""
     await hass.config_entries.async_remove(mock_config_entry.entry_id)
     await hass.async_block_till_done()
 

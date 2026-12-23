@@ -1,8 +1,17 @@
-"""Repair issues: no power without the PIN, a suspected new meter, a jumped reading."""
+"""Repair issues: no power without the PIN, a new meter, values that do not match."""
 
 from time import monotonic
 
-from gridyard import MeterHint, MeterHintReason, ProfileValues, Quality, State
+from gridyard import (
+    CheckCause,
+    CheckResult,
+    MeterHint,
+    MeterHintReason,
+    ProfileValues,
+    Quality,
+    SelfCheck,
+    State,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 
@@ -67,6 +76,10 @@ def _no_power_id(device_id: str) -> str:
     return f"no_power_{device_id}"
 
 
+def _mismatch_id(device_id: str) -> str:
+    return f"mismatch_{device_id}"
+
+
 @callback
 def async_create_no_power_issue(
     hass: HomeAssistant, device_id: str, name: str, profile_id: str
@@ -103,6 +116,7 @@ def async_update_issues(
     if lacks_power and state.profile_id is not None:
         async_create_no_power_issue(hass, device_id, name, state.profile_id)
     _update_meter_issue(hass, device_id, name, state)
+    _update_mismatch_issue(hass, device_id, name, state)
 
 
 def _update_no_power_issue(hass: HomeAssistant, device_id: str, state: State) -> None:
@@ -150,9 +164,58 @@ def _update_meter_issue(
     )
 
 
+def _mismatch_text(check: SelfCheck) -> tuple[str, dict[str, str]]:
+    """Return translation key and placeholders for the cause of a mismatch."""
+    factor = check.factor
+    if check.cause is CheckCause.SCALE and factor is not None:
+        if factor > 1:
+            return "mismatch_too_high", {"factor": str(round(factor))}
+        if 0 < factor < 1:
+            return "mismatch_too_low", {"factor": str(round(1 / factor))}
+    if check.cause is CheckCause.SIGN:
+        return "mismatch_sign", {}
+    if check.cause is CheckCause.SWAPPED:
+        return "mismatch_swapped", {}
+    return "mismatch_unknown", {}
+
+
+def _update_mismatch_issue(
+    hass: HomeAssistant, device_id: str, name: str, state: State
+) -> None:
+    """Show that the values do not fit together until they do, or cannot be checked.
+
+    After a restart the device reports a stored mismatch as open for a while, so open
+    neither raises nor deletes the issue, and it survives a restart of Home Assistant.
+    Another profile starts the check anew.
+    """
+    issue_id = _mismatch_id(device_id)
+    result = None if state.check is None else state.check.result
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    if issue is not None and (
+        issue.data["profile"] != state.profile_id
+        or result in {CheckResult.OK, CheckResult.NOT_CHECKABLE}
+    ):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+    if result is not CheckResult.MISMATCH:
+        return
+    translation_key, placeholders = _mismatch_text(state.check)
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        data={"profile": state.profile_id},
+        is_fixable=False,
+        is_persistent=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=translation_key,
+        translation_placeholders={"name": name, **placeholders},
+    )
+
+
 @callback
 def async_delete_issues(hass: HomeAssistant, device_id: str) -> None:
     """Delete the issues of a device whose entry is removed."""
     ir.async_delete_issue(hass, DOMAIN, _no_power_id(device_id))
+    ir.async_delete_issue(hass, DOMAIN, _mismatch_id(device_id))
     for issue in METER_ISSUES:
         ir.async_delete_issue(hass, DOMAIN, f"{issue}_{device_id}")

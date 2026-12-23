@@ -74,8 +74,9 @@ rules:
   repair-issues:
     status: done
     comment: |
-      Three issues, all with steps for the user: a meter that sends no power until it is unlocked with its PIN, a
-      suspected new meter, which the user lets the device detect in the options, and a meter reading that jumped.
+      Four issues, all with steps for the user: a meter that sends no power until it is unlocked with its PIN, a
+      suspected new meter, which the user lets the device detect in the options, a meter reading that jumped, and
+      values that do not fit together according to the self-check of the device.
   stale-devices: todo
 
   # Platinum

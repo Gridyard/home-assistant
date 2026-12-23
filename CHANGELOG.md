@@ -29,6 +29,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Repair issues for a meter that sends no power until it is unlocked with its PIN, after a detection or after
   5 minutes without power, for a suspected new meter with the reason the device gives, and for a meter reading that
   jumped although the meter is the same.
+- A repair issue with the likely cause when the self-check of the device finds that power, meter readings and phases
+  do not fit together, and a diagnostic sensor with its result, disabled by default.
 - Sensors for the values the meter profile reads, per tariff and phase, also before the meter sends them; diagnostic
   sensors for meter state, data quality, mode, meter profile, Wi-Fi network and Wi-Fi signal.
 - A power sensor for meters that send power only per phase, or import and export apart.

@@ -55,8 +55,10 @@ gridyard account, and Home Assistant reads the same values locally.
 - **Power** in W, positive for import, also for a meter that sends none: from import minus export, or from the sum of
   L1 to L3. It needs every value in one unit, else the sensor is missing or unavailable. Import alone gives no *Power*.
 - **Diagnostic sensors:** *Meter* (state of the meter connection), *Data quality*, *Mode*, *Meter profile*,
-  *Wi-Fi network* and *Wi-Fi signal* (disabled by default). *Wi-Fi network* is the name of the Wi-Fi stored on the
-  device, read on setup; it stays unknown without one and with firmware that does not report it.
+  *Wi-Fi network*, and disabled by default *Wi-Fi signal* and *Self-check*. *Wi-Fi network* is the name of the Wi-Fi
+  stored on the device, read on setup; it stays unknown without one and with firmware that does not report it.
+  *Self-check* says whether power, meter readings and phases fit together, as the device works out itself. A result
+  takes from half an hour to some days; it stays unknown with firmware that has no self-check.
 - **Firmware update** entity, see [Firmware updates](#firmware-updates).
 - **Diagnostics download** without host, setup code, local password, meter key, readings or the name of an own meter
   profile; the device ID is shortened. It contains the Wi-Fi name; the log never does.
@@ -256,6 +258,10 @@ same meter: once it is in the firmware, the device recognizes it by itself.
 - **Meter reading jumped:** the reading is far from the previous one, but the meter number is the same. Compare the
   reading and the power with the display of the meter; if they do not match, choose the right meter in the options. The
   notice disappears after 24 hours.
+- **Values do not fit together:** the self-check of the device found a contradiction, such as a power ten times too high
+  for the meter reading. The notice names the likely cause. Compare the values with the display of the meter; if they do
+  not match, let the device detect the meter again or edit your own meter profile. The notice disappears once the values
+  fit, when the profile changes, or when the meter no longer sends the values for the check.
 
 ## Firmware updates
 

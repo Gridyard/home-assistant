@@ -200,6 +200,7 @@
           'state': 'connected',
         }),
       }),
+      'check': None,
       'detect': None,
       'device_id': '…6789ab',
       'diag': dict({

@@ -10,12 +10,14 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from gridyard import (
     CannotConnect,
+    CheckResult,
     DeviceError,
     DeviceInfo,
     FirmwareTooOld,
     GridyardError,
     InvalidAuth,
     Quality,
+    SelfCheck,
     SessionLost,
     State,
     Value,
@@ -47,6 +49,7 @@ METER_STATE = "sensor.sm_6789ab_meter"
 QUALITY = "sensor.sm_6789ab_data_quality"
 PROFILE = "sensor.sm_6789ab_meter_profile"
 RSSI = "sensor.sm_6789ab_wi_fi_signal"
+SELF_CHECK = "sensor.sm_6789ab_self_check"
 WIFI = "sensor.sm_6789ab_wi_fi_network"
 
 
@@ -353,11 +356,35 @@ async def test_diagnostic_sensors(
     assert hass.states.get("sensor.sm_6789ab_mode").state == "local"
     assert hass.states.get(PROFILE).state == "sml-ebz-dd3"
     assert hass.states.get(WIFI).state == "Heimnetz"
-    assert hass.states.get(RSSI) is None
-    assert (
-        entity_registry.async_get(RSSI).disabled_by
-        is er.RegistryEntryDisabler.INTEGRATION
+    for disabled in (RSSI, SELF_CHECK):
+        assert hass.states.get(disabled) is None
+        assert (
+            entity_registry.async_get(disabled).disabled_by
+            is er.RegistryEntryDisabler.INTEGRATION
+        )
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+@pytest.mark.parametrize("result", [None, *CheckResult])
+async def test_self_check(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    result: CheckResult | None,
+) -> None:
+    """Test each result, unknown without a self-check or with a new result."""
+    check = result and SelfCheck(
+        result=result, tests={}, cause=None, factor=None, direction_bit=None
     )
+    mock_gridyard_client.state.return_value = replace(
+        mock_gridyard_client.state.return_value, check=check
+    )
+
+    await setup_integration(hass, mock_config_entry)
+
+    known = result not in {None, CheckResult.UNKNOWN}
+    expected = result.value if known else STATE_UNKNOWN
+    assert hass.states.get(SELF_CHECK).state == expected
 
 
 async def test_diagnostic_sensors_unknown_states(
