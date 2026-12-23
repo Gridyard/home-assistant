@@ -27,7 +27,7 @@ from homeassistant.components.update import (
     DOMAIN as UPDATE_DOMAIN,
 )
 from homeassistant.const import ATTR_ENTITY_ID, STATE_OFF, STATE_ON
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import (
@@ -374,6 +374,38 @@ async def test_install_errors(
     assert state.attributes[ATTR_IN_PROGRESS] is False
     assert state.attributes[ATTR_INSTALLED_VERSION] == "v0.5.0"
     assert state.state == STATE_ON
+
+
+@pytest.mark.usefixtures("mock_fetch_image")
+@pytest.mark.parametrize(
+    "stage", [CoreState.stopping, CoreState.final_write, CoreState.not_running]
+)
+async def test_install_ends_with_home_assistant(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    stage: CoreState,
+) -> None:
+    """Test an update that Home Assistant stops does not read the device again.
+
+    The HTTP sessions are closed in the last stage, so reading would log an error.
+    """
+    await setup_integration(hass, mock_config_entry)
+    calls = mock_gridyard_client.state.await_count
+    error = CannotConnect("update: ServerDisconnectedError")
+
+    async def stop(*_args: object) -> None:
+        hass.set_state(stage)
+        raise error
+
+    mock_gridyard_client.update.side_effect = stop
+
+    with pytest.raises(HomeAssistantError):
+        await install(hass)
+
+    assert mock_gridyard_client.state.await_count == calls
+    assert hass.states.get(FIRMWARE).attributes[ATTR_IN_PROGRESS] is False
+    hass.set_state(CoreState.running)
 
 
 async def test_install_download_failed(

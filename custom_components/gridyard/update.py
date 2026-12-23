@@ -161,7 +161,10 @@ class GridyardUpdate(GridyardEntity, UpdateEntity):
         finally:
             self.coordinator.updating = False
             self._set_progress(in_progress=False, percentage=None)
-            await self.coordinator.async_refresh()
+            # Home Assistant stopping also ends the install, and then its HTTP sessions
+            # are closed: nothing to read any more.
+            if self.hass.is_running:
+                await self.coordinator.async_refresh()
 
     @callback
     def _on_progress(self, sent: int, total: int) -> None:
