@@ -20,8 +20,15 @@ from gridyard import (
     GridyardClient,
     GridyardError,
     InvalidAuth,
+    LocalPasswordRequired,
+    LoginPaused,
+    SessionLost,
+    SetupCodeRequired,
+    local_password_valid,
 )
 from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlowWithReload,
@@ -29,10 +36,17 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
-from homeassistant.helpers.selector import BooleanSelector
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+from yarl import URL
 
 from .const import (
+    CONF_LOCAL_PASSWORD,
     CONF_METER_KEY,
     CONF_PROFILE,
     CONF_SETUP_CODE,
@@ -40,10 +54,13 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import GridyardConfigEntry, async_remove_value_sensors
+from .custom import CustomFlowMixin
 from .detect import DetectFlowMixin
 from .issues import async_create_no_power_issue
+from .propose import ProposeFlowMixin
 from .settings import (
     METER_KEY_SELECTOR,
+    add_active_profile,
     meter_key_valid,
     normalize_meter_key,
     profile_encrypted,
@@ -53,11 +70,19 @@ from .settings import (
     send_settings,
     settings_error,
 )
+from .sign import SignFlowMixin
 
 _LOGGER = logging.getLogger(__name__)
 
 STEP_USER_DATA_SCHEMA = probatio.Schema({probatio.Required(CONF_HOST): str})
 STEP_SETUP_CODE_DATA_SCHEMA = probatio.Schema({probatio.Required(CONF_SETUP_CODE): str})
+STEP_LOCAL_PASSWORD_DATA_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_LOCAL_PASSWORD): TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        )
+    }
+)
 STEP_METER_KEY_DATA_SCHEMA = probatio.Schema(
     {probatio.Required(CONF_METER_KEY): METER_KEY_SELECTOR}
 )
@@ -75,17 +100,36 @@ def normalize_setup_code(setup_code: str) -> str:
     return code.replace("O", "0").replace("I", "1").replace("L", "1")
 
 
+def host_valid(host: str) -> bool:
+    """Return if this is a bare host name or IP address, without scheme and port."""
+    try:
+        URL.build(scheme="http", host=host, port=80)
+    except ValueError:
+        return False
+    return True
+
+
 def device_title(device_id: str) -> str:
     """Return the name on the label and in mDNS, such as SM-ABCDEF."""
     return f"SM-{device_id[-6:].upper()}"
 
 
-class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
+# Form errors of a login; LoginPaused is a CannotConnect, so it comes first. InvalidAuth
+# depends on what the user typed.
+LOGIN_ERRORS = (
+    (LoginPaused, "login_paused"),
+    (CannotConnect, "cannot_connect"),
+    (SessionLost, "cannot_connect"),
+    (ApiUnsupported, "api_unsupported"),
+)
+
+
+class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DOMAIN):
     """Handle a config flow for gridyard.
 
-    Steps: host, setup code, and for a device without profile the meter: detected
-    by the device, or the profile from the list, the meter key of an encrypted
-    meter, and the restart of the device with both.
+    Steps: host, setup code or local password, and for a device without profile the
+    meter: detected by the device, or the profile from the list, the meter key of an
+    encrypted meter, and the restart of the device with both; or a custom profile.
     """
 
     VERSION = 1
@@ -95,7 +139,8 @@ class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         """Initialize the flow."""
         self._host = ""
-        self._setup_code = ""
+        # Setup code and local password by their key in the entry, as far as known.
+        self._passwords: dict[str, str] = {}
         self._catalog = Catalog(catalog="", profiles=())
         self._profile_id: str | None = None
         self._meter_key: str | None = None
@@ -115,10 +160,19 @@ class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Ask for the host of the device."""
+        errors = {}
         if user_input is not None:
-            self._host = user_input[CONF_HOST]
-            return await self.async_step_setup_code()
-        return self.async_show_form(step_id="user", data_schema=STEP_USER_DATA_SCHEMA)
+            self._host = user_input[CONF_HOST].strip()
+            if host_valid(self._host):
+                return await self._async_step_login()
+            errors[CONF_HOST] = "invalid_host"
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_USER_DATA_SCHEMA, user_input
+            ),
+            errors=errors,
+        )
 
     async def async_step_zeroconf(
         self, discovery_info: ZeroconfServiceInfo
@@ -142,92 +196,169 @@ class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Ask whether to set up the found device."""
         if user_input is not None:
-            return await self.async_step_setup_code()
+            return await self._async_step_login()
         return self.async_show_form(
             step_id="discovery_confirm",
             description_placeholders={"name": device_title(str(self.unique_id))},
         )
 
+    async def _async_step_login(self) -> ConfigFlowResult:
+        """Ask for what the device takes: its setup code or its local password.
+
+        If it does not answer, ask for what the entry has, or for the setup code; the
+        login then says what is wrong.
+        """
+        try:
+            async with self._client() as client:
+                local = await client.uses_local_password()
+        except GridyardError:
+            local = CONF_LOCAL_PASSWORD in self._passwords
+        return await self._async_step_ask(local=local)
+
+    async def _async_step_ask(self, *, local: bool) -> ConfigFlowResult:
+        if self.source == SOURCE_REAUTH:
+            if local:
+                return await self.async_step_reauth_password()
+            return await self.async_step_reauth_confirm()
+        if local:
+            return await self.async_step_local_password()
+        return await self.async_step_setup_code()
+
     async def async_step_setup_code(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Ask for the setup code and check it with a session."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            info, errors = await self._async_check_setup_code(
-                user_input[CONF_SETUP_CODE], read_catalog=True
-            )
-            if info is not None:
-                await self.async_set_unique_id(info.device_id)
-                self._abort_if_unique_id_configured()
-                if info.profile_id is not None:
-                    return self._async_create_entry()
-                return await self.async_step_meter()
-        return self.async_show_form(
-            step_id="setup_code",
-            data_schema=STEP_SETUP_CODE_DATA_SCHEMA,
-            errors=errors,
+        return await self._async_login_form("setup_code", CONF_SETUP_CODE, user_input)
+
+    async def async_step_local_password(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the local password and check it with a session."""
+        return await self._async_login_form(
+            "local_password", CONF_LOCAL_PASSWORD, user_input
         )
 
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]
     ) -> ConfigFlowResult:
-        """Start reauthentication after the device rejected the setup code."""
+        """Start reauthentication after the device did not take what the entry has."""
         self._host = entry_data[CONF_HOST]
-        return await self.async_step_reauth_confirm()
+        self._passwords = {
+            key: entry_data[key]
+            for key in (CONF_SETUP_CODE, CONF_LOCAL_PASSWORD)
+            if key in entry_data
+        }
+        return await self._async_step_login()
 
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Ask for the setup code again and check it with a session."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            info, errors = await self._async_check_setup_code(
-                user_input[CONF_SETUP_CODE], read_catalog=False
-            )
-            if info is not None:
-                await self.async_set_unique_id(info.device_id)
-                self._abort_if_unique_id_mismatch(reason="wrong_device")
-                return self.async_update_reload_and_abort(
-                    self._get_reauth_entry(),
-                    data_updates={CONF_SETUP_CODE: self._setup_code},
-                )
-        return self.async_show_form(
-            step_id="reauth_confirm",
-            data_schema=STEP_SETUP_CODE_DATA_SCHEMA,
-            errors=errors,
-            description_placeholders={"name": self._get_reauth_entry().title},
+        return await self._async_login_form(
+            "reauth_confirm", CONF_SETUP_CODE, user_input
         )
 
-    async def _async_check_setup_code(
-        self, typed_code: str, *, read_catalog: bool
-    ) -> tuple[DeviceInfo | None, dict[str, str]]:
-        """Normalize the code and open a session; return device-info or form errors.
+    async def async_step_reauth_password(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the new local password and check it with a session."""
+        return await self._async_login_form(
+            "reauth_password", CONF_LOCAL_PASSWORD, user_input
+        )
 
-        Setup also reads the catalog when the device has no profile yet; reauth
-        only checks the code.
+    async def _async_login_form(
+        self, step_id: str, key: str, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
+        """Ask for the setup code or the local password, by its key in the entry."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                info, errors = await self._async_login(key, user_input[key])
+            except (LocalPasswordRequired, SetupCodeRequired) as err:
+                # The password was set or deleted while the form was open.
+                local = isinstance(err, LocalPasswordRequired)
+                return await self._async_step_ask(local=local)
+            if info is not None:
+                return await self._async_logged_in(info)
+        placeholders = None
+        if self.source == SOURCE_REAUTH:
+            placeholders = {"name": self._get_reauth_entry().title}
+        if key == CONF_LOCAL_PASSWORD:
+            schema = STEP_LOCAL_PASSWORD_DATA_SCHEMA
+        else:
+            schema = STEP_SETUP_CODE_DATA_SCHEMA
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=schema,
+            errors=errors,
+            description_placeholders=placeholders,
+        )
+
+    async def _async_logged_in(self, info: DeviceInfo) -> ConfigFlowResult:
+        """Store the login of an existing entry, or go on with a new device."""
+        # An open flow of the discovery does not stop this one: the user just typed the
+        # code here. Home Assistant closes the other one once the entry exists.
+        await self.async_set_unique_id(info.device_id, raise_on_progress=False)
+        if self.source == SOURCE_REAUTH:
+            # Another device can have the same local password.
+            self._abort_if_unique_id_mismatch(reason="wrong_device")
+            return self.async_update_reload_and_abort(
+                self._get_reauth_entry(), data_updates=self._passwords
+            )
+        self._abort_if_unique_id_configured()
+        if info.profile_id is not None:
+            return self._async_create_entry()
+        return await self.async_step_meter()
+
+    async def _async_login(
+        self, key: str, typed: str
+    ) -> tuple[DeviceInfo | None, dict[str, str]]:
+        """Open a session with what the user typed; return device-info or form errors.
+
+        Keep it only if the device checked it: with both known, it may have taken the
+        other one by now. A setup code is normalized, a local password goes to the
+        device as typed.
         """
-        self._setup_code = normalize_setup_code(typed_code)
-        if SETUP_CODE_PATTERN.fullmatch(self._setup_code) is None:
-            # A wrong code would also lock the device for up to 300 s.
-            return None, {CONF_SETUP_CODE: "invalid_setup_code"}
+        if self.source == SOURCE_REAUTH:
+            # Discovery can have updated the address while the form was open.
+            self._host = self._get_reauth_entry().data[CONF_HOST]
+        if key == CONF_LOCAL_PASSWORD:
+            password, valid = typed, local_password_valid(typed)
+        else:
+            password = normalize_setup_code(typed)
+            valid = SETUP_CODE_PATTERN.fullmatch(password) is not None
+        if not valid:
+            # A wrong one would also lock the device for up to 300 s.
+            return None, {key: f"invalid_{key}"}
+        local = key == CONF_LOCAL_PASSWORD
+        known, checked = self._passwords, False
+        self._passwords = {**known, key: password}
         try:
-            return await self._async_read_device(read_catalog=read_catalog), {}
-        except CannotConnect:
-            return None, {"base": "cannot_connect"}
+            info, took_local = await self._async_read_device()
+            checked = took_local == local
+        except LocalPasswordRequired, SetupCodeRequired:
+            raise
         except InvalidAuth:
-            return None, {"base": "invalid_auth"}
-        except ApiUnsupported:
-            return None, {"base": "api_unsupported"}
+            return None, {"base": "invalid_password" if local else "invalid_auth"}
+        except (CannotConnect, SessionLost, ApiUnsupported) as err:
+            error = next(name for kind, name in LOGIN_ERRORS if isinstance(err, kind))
+            return None, {"base": error}
         except Exception:
             _LOGGER.exception("Unexpected exception")
             return None, {"base": "unknown"}
+        finally:
+            if not checked:
+                self._passwords = known
+        return info, {}
 
     async def async_step_meter(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Offer the detection first and the profile list second."""
-        return self.async_show_menu(step_id="meter", menu_options=["detect", "profile"])
+        """Offer the detection first, the profile list second, a custom one last."""
+        return self.async_show_menu(
+            step_id="meter",
+            menu_options=["detect", "profile", *self._custom_menu()],
+        )
 
     async def _async_step_list(self) -> ConfigFlowResult:
         return await self.async_step_profile()
@@ -318,7 +449,7 @@ class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
     def _async_create_entry(self) -> ConfigFlowResult:
         return self.async_create_entry(
             title=device_title(str(self.unique_id)),
-            data={CONF_HOST: self._host, CONF_SETUP_CODE: self._setup_code},
+            data={CONF_HOST: self._host, **self._passwords},
         )
 
     def _pop_send_error(self) -> dict[str, str]:
@@ -326,13 +457,17 @@ class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
         error, self._send_error = self._send_error, None
         return {} if error is None else {"base": error}
 
-    async def _async_read_device(self, *, read_catalog: bool) -> DeviceInfo:
-        """Read device-info, and the catalog if asked and the device has no profile."""
+    async def _async_read_device(self) -> tuple[DeviceInfo, bool]:
+        """Read device-info, and for a new device without profile the catalog.
+
+        Also return if the device took the local password, not the setup code.
+        """
         async with self._client() as client:
             info = await client.device_info()
-            if read_catalog and info.profile_id is None:
-                self._catalog = await client.profiles()
-        return info
+            local = await client.uses_local_password()
+            if self.source != SOURCE_REAUTH and info.profile_id is None:
+                await self._async_read_catalog(client)
+        return info, local
 
     async def _async_send(self) -> None:
         async with self._client() as client:
@@ -345,13 +480,20 @@ class GridyardConfigFlow(DetectFlowMixin, ConfigFlow, domain=DOMAIN):
             self.hass, auto_cleanup=False, cookie_jar=aiohttp.DummyCookieJar()
         )
         try:
-            yield GridyardClient(session, self._host, self._setup_code)
+            yield GridyardClient(
+                session,
+                self._host,
+                self._passwords.get(CONF_SETUP_CODE),
+                local_password=self._passwords.get(CONF_LOCAL_PASSWORD),
+            )
         finally:
             session.detach()
 
 
-class GridyardOptionsFlow(DetectFlowMixin, OptionsFlowWithReload):
-    """Detect, choose or remove the meter of the device, and switch the update check.
+class GridyardOptionsFlow(
+    SignFlowMixin, ProposeFlowMixin, DetectFlowMixin, OptionsFlowWithReload
+):
+    """Detect, choose, create or remove the meter, and switch the update check.
 
     The entry reloads after a change on the device, so device model and sensors
     follow the profile.
@@ -373,14 +515,26 @@ class GridyardOptionsFlow(DetectFlowMixin, OptionsFlowWithReload):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Offer detection, the settings with the profile list, and removal."""
+        """Offer detection, the profile list, a custom profile, and removal."""
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            # Offline since the start, or waiting for a new login: there is no client.
+            return self.async_abort(reason="not_loaded")
         coordinator = self.config_entry.runtime_data
         try:
-            self._catalog = await coordinator.client.profiles()
+            state = await coordinator.client.state()
+            if state.device_id != self.config_entry.unique_id:
+                # It can have the same local password; nothing here is meant for it.
+                return self.async_abort(reason="wrong_device")
+            await self._async_read_catalog(coordinator.client)
         except GridyardError:
             return self.async_abort(reason="cannot_connect")
+        self._catalog = add_active_profile(self._catalog, coordinator.device)
         self._update_check = self.config_entry.options.get(CONF_UPDATE_CHECK, True)
-        menu_options = ["detect", "settings"]
+        menu_options = ["detect", "settings", *self._custom_menu()]
+        if self._custom is not None:
+            if coordinator.data.profile_id == self._custom.id:
+                menu_options += ["custom_sign", "custom_propose"]
+            menu_options.append("custom_delete")
         if coordinator.data.profile_id is not None:
             menu_options.append("remove")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
@@ -497,6 +651,43 @@ class GridyardOptionsFlow(DetectFlowMixin, OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """End the flow: the firmware cannot remove the meter."""
         return self.async_abort(reason="remove_unsupported")
+
+    async def async_step_custom_delete(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask before deleting the custom profile from the device."""
+        error, self._send_error = self._send_error, None
+        if user_input is not None:
+            return await self.async_step_custom_deleting()
+        return self.async_show_form(
+            step_id="custom_delete",
+            errors={} if error is None else {"base": error},
+            description_placeholders={"model": self._custom.model},
+        )
+
+    async def async_step_custom_deleting(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Delete the custom profile; the device restarts if it reads with it."""
+        coordinator = self.config_entry.runtime_data
+        if self._send_task is None:
+            self._send_task = self.hass.async_create_task(
+                coordinator.client.delete_custom_profile(self._custom.id),
+                eager_start=False,
+            )
+        if not self._send_task.done():
+            return self.async_show_progress(
+                step_id="custom_deleting",
+                progress_action="delete_custom",
+                progress_task=self._send_task,
+            )
+        task, self._send_task = self._send_task, None
+        self._send_error = _task_error(task)
+        if self._send_error is not None:
+            return self.async_show_progress_done(next_step_id="custom_delete")
+        # The sensors follow the device only if it read with this profile.
+        self._removed = coordinator.device.profile_id == self._custom.id
+        return self.async_show_progress_done(next_step_id="save")
 
     async def async_step_save(
         self, user_input: dict[str, Any] | None = None

@@ -92,7 +92,8 @@ class DetectFlowMixin:
     # Profile the device took after a detection found it.
     _detected_profile: str | None = None
 
-    # Provided by the flow.
+    # Provided by the flow and by CustomFlowMixin.
+    _custom_menu: Callable[[], list[str]]
     _client: Callable[[], AbstractAsyncContextManager[GridyardClient]]
     _detect_device: Callable[[], tuple[str, str]]
     _async_step_list: Callable[[], StepResult]
@@ -151,6 +152,11 @@ class DetectFlowMixin:
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show the step for the result of the detection."""
+        if self._custom_menu():
+            if self._detect_outcome == "unknown":
+                return await self.async_step_detect_unknown()
+            if self._detect_outcome == "ambiguous":
+                return await self.async_step_detect_ambiguous()
         if self._detect_outcome in LIST_ERRORS:
             self._send_error = LIST_ERRORS[self._detect_outcome]
             return await self._async_step_list()
@@ -239,11 +245,35 @@ class DetectFlowMixin:
             data_schema=probatio.Schema({probatio.Required(CONF_PROFILE): selector}),
         )
 
+    async def async_step_detect_unknown(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer a custom profile for a meter that sends, but is not in the list."""
+        return self.async_show_menu(
+            step_id="detect_unknown",
+            menu_options=[*self._custom_menu(), self.LIST_STEP],
+        )
+
+    async def async_step_detect_ambiguous(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer the candidates of the detection, or a custom profile if none fits."""
+        return self.async_show_menu(
+            step_id="detect_ambiguous",
+            menu_options=["detect_choose", *self._custom_menu(), self.LIST_STEP],
+        )
+
     async def async_step_detect_failed(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Offer to try again after the detection did not finish."""
-        return self._retry_menu("detect_failed")
+        """Offer to try again after the detection did not finish.
+
+        The device keeps the telegram it heard, which is enough for a custom profile.
+        """
+        return self.async_show_menu(
+            step_id="detect_failed",
+            menu_options=["detect", self.LIST_STEP, *self._custom_menu()],
+        )
 
     async def async_step_detect_cancelled(
         self, user_input: dict[str, Any] | None = None

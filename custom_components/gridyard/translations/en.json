@@ -20,6 +20,15 @@
           "setup_code": "12 characters. Case, spaces and hyphens do not matter."
         }
       },
+      "local_password": {
+        "description": "This device has its own local password. Enter that password, not the setup code from the label.\n\nIf nobody knows it, factory reset the device. The setup code then works again, and you set up Wi-Fi and meter anew.",
+        "data": {
+          "local_password": "Local password"
+        },
+        "data_description": {
+          "local_password": "10 to 64 characters. Upper and lower case, spaces and hyphens count."
+        }
+      },
       "profile": {
         "description": "Choose the profile of your electricity meter. Type to search by manufacturer and model.",
         "data": {
@@ -39,10 +48,10 @@
         }
       },
       "discovery_confirm": {
-        "description": "Set up {name}? You need the setup code from its label."
+        "description": "Set up {name}? You need the setup code from its label, or its own local password if one was set."
       },
       "reauth_confirm": {
-        "description": "{name} rejected the stored setup code. Enter the code from its label.",
+        "description": "{name} does not accept the stored login any more. Enter the setup code from its label.",
         "data": {
           "setup_code": "Setup code"
         },
@@ -50,11 +59,22 @@
           "setup_code": "12 characters. Case, spaces and hyphens do not matter."
         }
       },
+      "reauth_password": {
+        "description": "{name} takes only its own local password now. Someone set or changed it on the device. Enter that password, not the setup code from the label.\n\nIf nobody knows it, factory reset the device. The setup code then works again, and you set up Wi-Fi and meter anew.",
+        "data": {
+          "local_password": "Local password"
+        },
+        "data_description": {
+          "local_password": "10 to 64 characters. Upper and lower case, spaces and hyphens count."
+        }
+      },
       "meter": {
         "description": "How should the device find your meter?",
         "menu_options": {
           "detect": "Detect meter automatically",
-          "profile": "Choose meter from the list"
+          "profile": "Choose meter from the list",
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile"
         }
       },
       "detect_found": {
@@ -100,7 +120,9 @@
         "description": "The device did not finish the detection: the values were not plausible, the time ran out or the reception was disturbed.",
         "menu_options": {
           "detect": "Try again",
-          "profile": "Choose meter from the list"
+          "profile": "Choose meter from the list",
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile"
         }
       },
       "detect_cancelled": {
@@ -123,13 +145,103 @@
           "detect": "Try again",
           "profile": "Choose meter from the list"
         }
+      },
+      "detect_unknown": {
+        "description": "The device receives data from your meter, but does not know this model yet. Create your own profile from the values the meter sends, or choose your meter from the list.",
+        "menu_options": {
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile",
+          "profile": "Choose meter from the list"
+        }
+      },
+      "custom_no_telegram": {
+        "description": "The device has not received any data from your meter that a profile could use. Let it detect the meter first: it listens to the meter and often finds the matching profile. If not, you can create your own afterwards.\n\nMeters with an M-Bus or Kamstrup interface only work with a profile from the list.",
+        "menu_options": {
+          "detect": "Detect meter automatically",
+          "profile": "Choose meter from the list"
+        }
+      },
+      "custom_no_values": {
+        "description": "The meter sends data, but no value whose meaning is clear. Choose your meter from the list, or [report the codes]({issue_url}) so that we can add it. The page is public; leave out the readings if you want to keep them private.\n\n{codes}",
+        "menu_options": {
+          "detect": "Detect again",
+          "profile": "Choose meter from the list"
+        }
+      },
+      "custom_values": {
+        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one profile of your own; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction. Some meters send the direction separately: once the profile is stored, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "data": {
+          "model": "Name of the meter",
+          "values": "Values"
+        },
+        "data_description": {
+          "model": "For example manufacturer and model from the type plate. It appears as the device model.",
+          "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
+        }
+      },
+      "detect_ambiguous": {
+        "description": "Several meter models match the data of your meter.",
+        "menu_options": {
+          "detect_choose": "Choose one of the matching models",
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile",
+          "profile": "Choose meter from the list"
+        }
+      },
+      "custom_old": {
+        "description": "The latest data from your meter is more than {minutes} min old. Detect the meter again to see its current values.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_continue": "Continue with these values"
+        }
+      },
+      "custom_edit_old": {
+        "description": "The latest data from your meter is more than {minutes} min old. Detect the meter again to see its current values. If the device finds a matching model, it continues with that. Your own profile stays stored.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_continue": "Continue with these values"
+        }
+      },
+      "custom_no_power": {
+        "description": "Your meter is not sending its current power. Many meters only send it after you enter a PIN. Enter the PIN first and detect the meter again. A profile you create now never reads the power, not even after the PIN; you would have to edit it.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_values": "Create without power",
+          "profile": "Choose meter from the list"
+        }
+      },
+      "custom_edit_values": {
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "data": {
+          "model": "Name of the meter",
+          "values": "Values"
+        },
+        "data_description": {
+          "model": "For example manufacturer and model from the type plate. It appears as the device model.",
+          "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
+        }
+      },
+      "custom_edit_direction": {
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nThe device reads the direction separately; the power shown here never has a minus. Keep the power selected: without it the profile loses the direction. If you select the power again later, check its sign again.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "data": {
+          "model": "Name of the meter",
+          "values": "Values"
+        },
+        "data_description": {
+          "model": "For example manufacturer and model from the type plate. It appears as the device model.",
+          "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
+        }
       }
     },
     "error": {
       "api_unsupported": "The firmware of the device does not support Home Assistant yet. Update the device first.",
       "cannot_connect": "Failed to connect",
+      "invalid_host": "Enter only the IP address or host name, without http:// and without a port",
       "invalid_auth": "The device rejected the setup code",
+      "invalid_password": "The device rejected the local password. Upper and lower case count",
+      "login_paused": "The device takes no login right now, because one failed before. Wait up to 5 minutes, then try again",
       "invalid_setup_code": "A setup code has 12 characters: digits and letters except I, L, O and U",
+      "invalid_local_password": "A local password has 10 to 64 characters without umlauts or accents, and no space at the start or end",
       "unknown": "Unexpected error",
       "invalid_profile": "Choose a profile from the list",
       "invalid_meter_key": "A meter key has 32 hexadecimal characters (0-9, A-F)",
@@ -138,14 +250,20 @@
       "no_signal": "The device receives nothing from the meter. Check that the reading head sits on the optical interface with the cable pointing down, or choose your meter from the list",
       "unknown_meter": "The device receives a signal, but does not know this meter model yet. Choose your meter from the list",
       "detect_unsupported": "The firmware of the device cannot detect meters yet. Update the firmware, or choose your meter from the list",
-      "wrong_meter_key": "The meter still cannot be read with this key. Check the key"
+      "wrong_meter_key": "The meter still cannot be read with this key. Check the key",
+      "invalid_model": "Enter a name of at most 100 characters; umlauts and symbols count more than once. Quotation marks, backslashes and meter keys are not allowed",
+      "no_values": "Choose at least one value",
+      "too_many_values": "The device reads at most 16 values",
+      "custom_rejected": "The device does not accept this profile. Choose fewer values and try again",
+      "busy": "The device is busy with a firmware update. Try again in a few minutes"
     },
     "abort": {
       "already_configured": "Device is already configured",
       "api_unsupported": "The firmware of the device does not support Home Assistant yet. Update the device first.",
-      "reauth_successful": "The setup code was updated",
-      "wrong_device": "This setup code belongs to another device",
-      "invalid_discovery_info": "The device announced itself without an ID"
+      "reauth_successful": "The login was updated",
+      "wrong_device": "Another gridyard device answers at this address. Home Assistant updates the address once it finds the right device on the network",
+      "invalid_discovery_info": "The device announced itself without an ID",
+      "custom_changed": "Your own profile on the device has changed in the meantime. Close this dialog and open it again"
     },
     "progress": {
       "send_settings": "The device restarts with the new settings. This takes up to a minute.",
@@ -159,6 +277,11 @@
         "menu_options": {
           "detect": "Detect meter automatically",
           "settings": "Choose meter and settings",
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile",
+          "custom_sign": "Check the sign of the power",
+          "custom_propose": "Suggest your meter for the list",
+          "custom_delete": "Delete your own meter profile",
           "remove": "Remove meter"
         }
       },
@@ -221,7 +344,9 @@
         "description": "The device did not finish the detection: the values were not plausible, the time ran out or the reception was disturbed.",
         "menu_options": {
           "detect": "Try again",
-          "settings": "Choose meter from the list"
+          "settings": "Choose meter from the list",
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile"
         }
       },
       "detect_cancelled": {
@@ -244,12 +369,157 @@
           "detect": "Try again",
           "settings": "Choose meter from the list"
         }
+      },
+      "detect_unknown": {
+        "description": "The device receives data from your meter, but does not know this model yet. Create your own profile from the values the meter sends, or choose your meter from the list.",
+        "menu_options": {
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile",
+          "settings": "Choose meter from the list"
+        }
+      },
+      "custom_no_telegram": {
+        "description": "The device has not received any data from your meter that a profile could use. Let it detect the meter first: it listens to the meter and often finds the matching profile. If not, you can create your own afterwards.\n\nMeters with an M-Bus or Kamstrup interface only work with a profile from the list.",
+        "menu_options": {
+          "detect": "Detect meter automatically",
+          "settings": "Choose meter from the list"
+        }
+      },
+      "custom_no_values": {
+        "description": "The meter sends data, but no value whose meaning is clear. Choose your meter from the list, or [report the codes]({issue_url}) so that we can add it. The page is public; leave out the readings if you want to keep them private.\n\n{codes}",
+        "menu_options": {
+          "detect": "Detect again",
+          "settings": "Choose meter from the list"
+        }
+      },
+      "custom_values": {
+        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one profile of your own; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction. Some meters send the direction separately: once the profile is stored, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "data": {
+          "model": "Name of the meter",
+          "values": "Values"
+        },
+        "data_description": {
+          "model": "For example manufacturer and model from the type plate. It appears as the device model.",
+          "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
+        }
+      },
+      "custom_delete": {
+        "description": "Delete the profile {model} from the device? If the device reads with it, it restarts and stops reading the meter until you choose a meter again."
+      },
+      "detect_ambiguous": {
+        "description": "Several meter models match the data of your meter.",
+        "menu_options": {
+          "detect_choose": "Choose one of the matching models",
+          "custom_edit": "Edit your own meter profile",
+          "custom": "Create your own meter profile",
+          "settings": "Choose meter from the list"
+        }
+      },
+      "custom_old": {
+        "description": "The latest data from your meter is more than {minutes} min old. Detect the meter again to see its current values.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_continue": "Continue with these values"
+        }
+      },
+      "custom_edit_old": {
+        "description": "The latest data from your meter is more than {minutes} min old. Detect the meter again to see its current values. If the device finds a matching model, it continues with that. Your own profile stays stored.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_continue": "Continue with these values"
+        }
+      },
+      "custom_no_power": {
+        "description": "Your meter is not sending its current power. Many meters only send it after you enter a PIN. Enter the PIN first and detect the meter again. A profile you create now never reads the power, not even after the PIN; you would have to edit it.",
+        "menu_options": {
+          "detect": "Detect again",
+          "custom_values": "Create without power",
+          "settings": "Choose meter from the list"
+        }
+      },
+      "custom_edit_values": {
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "data": {
+          "model": "Name of the meter",
+          "values": "Values"
+        },
+        "data_description": {
+          "model": "For example manufacturer and model from the type plate. It appears as the device model.",
+          "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
+        }
+      },
+      "custom_edit_direction": {
+        "description": "Choose the values the device should read, 16 at most. Everything else about the profile stays as it is. A value with – is not in the latest data of the meter; the device reads it again as soon as the meter sends it. New values of the meter are at the end and not selected.\n\nThe device reads the direction separately; the power shown here never has a minus. Keep the power selected: without it the profile loses the direction. If you select the power again later, check its sign again.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "data": {
+          "model": "Name of the meter",
+          "values": "Values"
+        },
+        "data_description": {
+          "model": "For example manufacturer and model from the type plate. It appears as the device model.",
+          "values": "Each value becomes a sensor. The device restarts with the profile; this takes up to a minute."
+        }
+      },
+      "custom_sign_read": {
+        "description": "Read twice: once while you draw power from the grid and once while you feed in. A large appliance such as a kettle helps you draw power. Keep this dialog open in between.\n\n- While drawing: {drawing}\n- While feeding in: {feeding}",
+        "menu_options": {
+          "custom_sign_drawing": "I am drawing power: read",
+          "custom_sign_feeding": "I am feeding in: read"
+        }
+      },
+      "custom_sign_failed": {
+        "description": "Nothing new came from the meter just now. Check that the device is in your network and receives the meter, and try again.\n\n- While drawing: {drawing}\n- While feeding in: {feeding}",
+        "menu_options": {
+          "custom_sign_drawing": "I am drawing power: read",
+          "custom_sign_feeding": "I am feeding in: read"
+        }
+      },
+      "custom_sign_unclear": {
+        "description": "These readings do not clearly show the direction, so nothing was changed. Read both again when you are certain that you are drawing and certain that you are feeding in.\n\n- While drawing: {drawing}\n- While feeding in: {feeding}\n\nIf it stays like this and the power has no minus while you feed in, your feed-in counts as consumption.",
+        "menu_options": {
+          "custom_sign_drawing": "I am drawing power: read",
+          "custom_sign_feeding": "I am feeding in: read",
+          "save": "Done"
+        }
+      },
+      "custom_sign_found": {
+        "description": "Your meter sends the direction separately from the power. The device can turn it into the minus. Are both readings right like this?\n\n- While drawing: {drawing}\n- While feeding in: {feeding}",
+        "menu_options": {
+          "custom_sign_accept": "Yes, store it",
+          "custom_sign": "No, read again"
+        }
+      },
+      "custom_sign_store": {
+        "description": "The device has not stored the direction yet. Submit to try again; it restarts, which takes up to a minute."
+      },
+      "custom_propose": {
+        "description": "Suggest your meter for the list of the firmware, so that the device recognizes it for others too. In the next step you see everything the suggestion contains before you send it yourself.",
+        "data": {
+          "manufacturer": "Manufacturer",
+          "model": "Model"
+        },
+        "data_description": {
+          "manufacturer": "From the type plate, for example Holley. Not the meter number.",
+          "model": "From the type plate, for example DTZ541. Not the meter number."
+        }
+      },
+      "custom_propose_link": {
+        "description": "This is the whole suggestion: how the device reads your meter, and which codes the meter sends. It contains no readings, no meter number, no meter key and nothing about your device.\n\n```json\n{proposal}\n```\n\nHome Assistant sends nothing. Sign in to GitHub first, then [open the form with this suggestion]({url}), check it and submit it. The page is public and shows your GitHub name.",
+        "menu_options": {
+          "save": "Done"
+        }
+      },
+      "custom_propose_copy": {
+        "description": "This is the whole suggestion: how the device reads your meter, and which codes the meter sends. It contains no readings, no meter number, no meter key and nothing about your device.\n\n```json\n{proposal}\n```\n\nHome Assistant sends nothing. The suggestion is too long for a link: copy it, sign in to GitHub, [open the form]({url}), paste it and submit it. The page is public and shows your GitHub name.",
+        "menu_options": {
+          "save": "Done"
+        }
       }
     },
     "progress": {
       "send_settings": "The device restarts with the new settings. This takes up to a minute.",
       "detect_meter": "The device detects your meter. This usually takes less than a minute, at most 3 minutes. Meanwhile no readings arrive.",
-      "remove_meter": "The device restarts without meter. This takes up to a minute."
+      "remove_meter": "The device restarts without meter. This takes up to a minute.",
+      "delete_custom": "The device deletes the profile. This takes up to a minute."
     },
     "error": {
       "cannot_connect": "Failed to connect",
@@ -261,11 +531,26 @@
       "no_signal": "The device receives nothing from the meter. Check that the reading head sits on the optical interface with the cable pointing down, or choose your meter from the list",
       "unknown_meter": "The device receives a signal, but does not know this meter model yet. Choose your meter from the list",
       "detect_unsupported": "The firmware of the device cannot detect meters yet. Update the firmware, or choose your meter from the list",
-      "wrong_meter_key": "The meter still cannot be read with this key. Check the key"
+      "wrong_meter_key": "The meter still cannot be read with this key. Check the key",
+      "invalid_model": "Enter a name of at most 100 characters; umlauts and symbols count more than once. Quotation marks, backslashes and meter keys are not allowed",
+      "no_values": "Choose at least one value",
+      "too_many_values": "The device reads at most 16 values",
+      "custom_rejected": "The device does not accept this profile. Choose fewer values and try again",
+      "busy": "The device is busy with a firmware update. Try again in a few minutes",
+      "custom_changed": "Your own profile on the device has changed in the meantime. Close this dialog and open it again",
+      "sign_rejected": "The device does not accept this direction. Your profile stays as it was",
+      "invalid_plate": "Enter only what the type plate says, at most 100 characters and without the meter number; quotation marks and backslashes are not allowed"
     },
     "abort": {
       "cannot_connect": "Failed to connect",
-      "remove_unsupported": "The firmware of the device cannot remove the meter yet. Install the newest firmware with the firmware update of the device, then try again."
+      "not_loaded": "Home Assistant has no connection to the device right now, so it cannot read the options. The integration page shows the reason. Open the options again once the device is connected.",
+      "wrong_device": "Another gridyard device answers at this address. Home Assistant updates the address once it finds the right device on the network",
+      "remove_unsupported": "The firmware of the device cannot remove the meter yet. Install the newest firmware with the firmware update of the device, then try again.",
+      "custom_changed": "Your own profile on the device has changed in the meantime. Close this dialog and open it again",
+      "custom_sign_signed": "Your meter already sends the minus itself. There is nothing to set.",
+      "custom_sign_unsupported": "Your meter does not send the direction separately, so there is nothing to set. If the power has no minus while you feed in, your feed-in counts as consumption.",
+      "custom_sign_no_power": "Your own meter profile does not read the total power, the value whose sign is checked. If your meter sends it, select it under **Edit your own meter profile** first.",
+      "custom_propose_incomplete": "The latest data from your meter lacks codes that your profile reads: {codes}. If the meter is locked, enter its PIN. If it never sends a value, remove it under **Edit your own meter profile**. Then try again."
     }
   },
   "entity": {
@@ -547,6 +832,15 @@
       },
       "wifi_ssid": {
         "name": "Wi-Fi network"
+      },
+      "self_check": {
+        "name": "Self-check",
+        "state": {
+          "open": "In progress",
+          "ok": "OK",
+          "mismatch": "Values do not fit",
+          "not_checkable": "Not checkable"
+        }
       }
     },
     "update": {
@@ -587,11 +881,47 @@
   "issues": {
     "no_power": {
       "title": "No power reading from {name}?",
-      "description": "Your meter sends only its meter readings, although this model can send its current power. Many meters only send it after you enter a PIN.\n\n1. Request the PIN from your metering point operator.\n2. Enter it at the meter with a torch.\n3. Then turn off the PIN prompt in the meter's menu so the power stays visible.\n\nIf you already entered the PIN, set \"InF\" to \"On\" in the meter's menu. The meter readings keep arriving meanwhile. This notice disappears once power arrives."
+      "description": "Your meter is not sending its current power, although this model can. Many meters only send it after you enter a PIN.\n\n1. Request the PIN from your metering point operator.\n2. Enter it at the meter with a torch.\n3. Then turn off the PIN prompt in the meter's menu so the power stays visible.\n\nIf you already entered the PIN, set \"InF\" to \"On\" in the meter's menu. If there is still no power after that, choose the right meter under **Configure**. The meter readings keep arriving meanwhile. This notice disappears once power arrives."
     },
     "new_meter": {
       "title": "New meter at {name}?",
-      "description": "{name} receives a signal, but has read no valid values for 30 minutes, or the meter reports another meter number. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nIf the reading head came off, put it back on the meter. This notice disappears once the device reads valid values again."
+      "description": "{name} receives a signal, but has read no valid values for 30 minutes, or the meter reports another meter number. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nIf the reading head came off, put it back on the meter. This notice disappears once the device reads valid values again or has detected the new meter."
+    },
+    "new_meter_number": {
+      "title": "New meter at {name}?",
+      "description": "The meter at {name} reports a different meter number than before. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nThis notice disappears after the detection."
+    },
+    "new_meter_reading": {
+      "title": "New meter at {name}?",
+      "description": "The meter reading at {name} has jumped, and the device cannot tell whether it is still the same meter. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nIf it is still the same meter, compare the meter reading and the power with the display of the meter. This notice disappears after the detection, at the latest after 24 hours."
+    },
+    "new_meter_silent": {
+      "title": "New meter at {name}?",
+      "description": "{name} receives a signal, but has read no valid values for 30 minutes. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nIf the reading head came off, put it back on the meter. This notice disappears once the device reads valid values again."
+    },
+    "reading_jumped": {
+      "title": "Meter reading at {name} jumped",
+      "description": "The meter reading at {name} is far from the previous one. According to its meter number, the meter is still the same.\n\nCompare the meter reading and the power with the display of the meter. If they do not match, choose the right meter under **Configure**. If they match, there is nothing to do. This notice disappears by itself after 24 hours at the latest."
+    },
+    "mismatch_too_high": {
+      "title": "Values at {name} do not fit together",
+      "description": "Judging by the meter reading, the power at {name} is about {factor} times too high. Compare the meter reading and the power with the display of the meter. If they match, you can ignore this notice. If they do not match, let the device detect the meter again:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**, or **Edit your own meter profile** if you use your own meter profile.\n\nThis notice disappears once the values fit together again. After a new detection this usually takes no more than a day, otherwise often more than a week."
+    },
+    "mismatch_too_low": {
+      "title": "Values at {name} do not fit together",
+      "description": "Judging by the meter reading, the power at {name} is about {factor} times too low. Compare the meter reading and the power with the display of the meter. If they match, you can ignore this notice. If they do not match, let the device detect the meter again:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**, or **Edit your own meter profile** if you use your own meter profile.\n\nThis notice disappears once the values fit together again. After a new detection this usually takes no more than a day, otherwise often more than a week."
+    },
+    "mismatch_sign": {
+      "title": "Values at {name} do not fit together",
+      "description": "The power at {name} probably has the wrong sign: import appears as export or the other way round. Compare the meter reading and the power with the display of the meter. If they match, you can ignore this notice. If they do not match, let the device detect the meter again:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**, or **Check the sign of the power** if you use your own meter profile.\n\nThis notice disappears once the values fit together again. After a new detection this usually takes no more than a day, otherwise often more than a week."
+    },
+    "mismatch_swapped": {
+      "title": "Values at {name} do not fit together",
+      "description": "The meter readings for import and export at {name} are probably swapped. Compare the meter reading and the power with the display of the meter. If they match, you can ignore this notice. If they do not match, let the device detect the meter again:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**, or **Edit your own meter profile** if you use your own meter profile.\n\nThis notice disappears once the values fit together again. After a new detection this usually takes no more than a day, otherwise often more than a week."
+    },
+    "mismatch_unknown": {
+      "title": "Values at {name} do not fit together",
+      "description": "The values at {name} do not fit together, and the cause is unclear. Compare the meter reading and the power with the display of the meter. If they match, you can ignore this notice. If they do not match, let the device detect the meter again:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**, or **Edit your own meter profile** if you use your own meter profile.\n\nThis notice disappears once the values fit together again. After a new detection this usually takes no more than a day, otherwise often more than a week."
     }
   }
 }
