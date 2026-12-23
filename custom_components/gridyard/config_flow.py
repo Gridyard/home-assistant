@@ -293,7 +293,9 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
 
     async def _async_logged_in(self, info: DeviceInfo) -> ConfigFlowResult:
         """Store the login of an existing entry, or go on with a new device."""
-        await self.async_set_unique_id(info.device_id)
+        # An open flow of the discovery does not stop this one: the user just typed the
+        # code here. Home Assistant closes the other one once the entry exists.
+        await self.async_set_unique_id(info.device_id, raise_on_progress=False)
         if self.source == SOURCE_REAUTH:
             # Another device can have the same local password.
             self._abort_if_unique_id_mismatch(reason="wrong_device")

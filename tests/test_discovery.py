@@ -8,6 +8,7 @@ import pytest
 from gridyard import InvalidAuth, LoginPaused
 from homeassistant.config_entries import (
     SOURCE_IGNORE,
+    SOURCE_USER,
     SOURCE_ZEROCONF,
 )
 from homeassistant.const import CONF_HOST
@@ -64,6 +65,25 @@ async def test_discovered_device(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {CONF_HOST: NEW_HOST, CONF_SETUP_CODE: SETUP_CODE}
     assert result["result"].unique_id == DEVICE_ID
+
+
+@pytest.mark.usefixtures("mock_gridyard_client")
+async def test_manual_setup_of_discovered_device(hass: HomeAssistant) -> None:
+    """Test the user can set up a device by its address while it is also discovered."""
+    flow = hass.config_entries.flow
+    await start_discovery(hass)
+
+    result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    await flow.async_configure(result["flow_id"], {CONF_HOST: HOST})
+    result = await flow.async_configure(
+        result["flow_id"], {CONF_SETUP_CODE: SETUP_CODE}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == DEVICE_ID
+    await hass.async_block_till_done()
+    assert flow.async_progress() == []
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
 
 
 async def test_known_device_new_address(
