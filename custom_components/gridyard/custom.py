@@ -146,7 +146,12 @@ class CustomFlowMixin:
         return await self._async_read_telegram()
 
     async def _async_read_base(self) -> ConfigFlowResult | None:
-        """Read the definition of the stored profile; return the step of a failure."""
+        """Read the definition of the stored profile; return the step of a failure.
+
+        A direction bit from an earlier check in the same dialog is gone: the user did
+        not confirm it, or it is stored already.
+        """
+        self._custom_direction = None
         try:
             async with self._client() as client:
                 self._custom_base = await client.profile_definition(self._custom.id)

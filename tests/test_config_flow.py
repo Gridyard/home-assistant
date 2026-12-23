@@ -116,6 +116,7 @@ async def test_user_flow_invalid_host(
         (CannotConnect("refused"), "cannot_connect"),
         (InvalidAuth("rejected"), "invalid_auth"),
         (LoginPaused("paused"), "login_paused"),
+        (SessionLost("device-info: session lost again"), "cannot_connect"),
         (ApiUnsupported("proto-ver: local API None, expected 1"), "api_unsupported"),
         (RuntimeError("boom"), "unknown"),
     ],
@@ -123,10 +124,14 @@ async def test_user_flow_invalid_host(
 async def test_user_flow_errors(
     hass: HomeAssistant,
     mock_gridyard_client: AsyncMock,
+    caplog: pytest.LogCaptureFixture,
     side_effect: Exception,
     error: str,
 ) -> None:
-    """Test errors of the setup code step and recovery from them."""
+    """Test errors of the setup code step and recovery from them.
+
+    Only an unexpected one is logged with its traceback.
+    """
     flow_id = await start_flow(hass)
     mock_gridyard_client.device_info.side_effect = side_effect
 
@@ -136,6 +141,7 @@ async def test_user_flow_errors(
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": error}
+    assert ("Traceback" in caplog.text) == (error == "unknown")
 
     mock_gridyard_client.device_info.side_effect = None
     result = await hass.config_entries.flow.async_configure(
@@ -147,7 +153,12 @@ async def test_user_flow_errors(
 
 @pytest.mark.parametrize("language", ["de", "en"])
 @pytest.mark.parametrize(
-    "key", ["config.error.invalid_host", "options.abort.wrong_device"]
+    "key",
+    [
+        "config.error.invalid_host",
+        "options.abort.wrong_device",
+        "options.abort.not_loaded",
+    ],
 )
 async def test_texts(hass: HomeAssistant, language: str, key: str) -> None:
     """Test errors that Home Assistant would otherwise show by their key."""

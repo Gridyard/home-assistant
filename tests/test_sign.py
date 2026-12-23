@@ -10,6 +10,7 @@ from gridyard import (
     ConfigConflict,
     ConfigInvalid,
     CustomProfileChanged,
+    DetectResult,
     ProfileDefinition,
     ProfileUnknown,
     ProfileValue,
@@ -21,9 +22,9 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.gridyard.const import DOMAIN
+from custom_components.gridyard.const import CONF_MODEL, CONF_VALUES, DOMAIN
 
-from .conftest import CUSTOM
+from .conftest import CUSTOM, detect_result
 from .test_custom import Options
 
 STORED = ProfileDefinition(
@@ -139,6 +140,57 @@ async def test_any_order_and_again(options: Options, client: AsyncMock) -> None:
     assert result["step_id"] == "custom_sign_read"
     assert result["description_placeholders"] == {"drawing": DASH, "feeding": DASH}
     client.set_custom_profile.assert_not_awaited()
+
+
+async def test_rejected_bit_is_not_stored(options: Options, client: AsyncMock) -> None:
+    """Test a bit the user rejected does not get into a later edit of the profile."""
+    result = await read(options, client, ("drawing", DRAWING), ("feeding", FEEDING))
+    assert result["step_id"] == "custom_sign_found"
+    client.profile_definition.side_effect = CannotConnect("refused")
+    result = await options.choose("custom_sign")
+    assert result["step_id"] == "detect_offline"
+
+    client.profile_definition.side_effect = None
+    client.telegram.side_effect = None
+    client.telegram.return_value = FEEDING
+    client.wait_for_detect.side_effect = [detect_result(DetectResult.UNKNOWN)]
+    result = await options.choose("detect")
+    assert result["step_id"] == "detect_unknown"
+    await options.choose("custom_edit")
+    values = ["energy_import-0-0", "power-0-0"]
+    result = await options.send({CONF_MODEL: "Garage", CONF_VALUES: values})
+    result = await options.after_progress(result)
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    definition = client.set_custom_profile.await_args.args[0]
+    assert definition["model"] == "Garage"
+    assert definition["quirks"] == {"new": 1}
+
+
+@pytest.mark.parametrize("last", [False, True], ids=["past-first", "past-last"])
+async def test_past_billing_period(
+    options: Options, client: AsyncMock, *, last: bool
+) -> None:
+    """Test the present power and status word count, not those of a past period."""
+    past = (
+        TelegramCode("1-0:1.8.0*96", None, "Wh", Decimal(5), 0x10904),
+        TelegramCode("1-0:16.7.0*96", None, "W", Decimal(-7)),
+    )
+    drawing, feeding = (
+        replace(now, codes=(*now.codes, *past) if last else (*past, *now.codes))
+        for now in (DRAWING, FEEDING)
+    )
+
+    result = await read(options, client, ("drawing", drawing), ("feeding", feeding))
+
+    assert result["step_id"] == "custom_sign_found"
+    assert result["description_placeholders"] == {
+        "drawing": "1234.5 W",
+        "feeding": "-800 W",
+    }
+    await options.choose("custom_sign_accept")
+    definition = client.set_custom_profile.await_args.args[0]
+    assert definition["quirks"]["direction"] == {"status": "1-0:1.8.0", "bit": 11}
 
 
 @pytest.mark.parametrize(

@@ -22,11 +22,13 @@ from gridyard import (
     InvalidAuth,
     LocalPasswordRequired,
     LoginPaused,
+    SessionLost,
     SetupCodeRequired,
     local_password_valid,
 )
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlowWithReload,
@@ -117,6 +119,7 @@ def device_title(device_id: str) -> str:
 LOGIN_ERRORS = (
     (LoginPaused, "login_paused"),
     (CannotConnect, "cannot_connect"),
+    (SessionLost, "cannot_connect"),
     (ApiUnsupported, "api_unsupported"),
 )
 
@@ -293,7 +296,9 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
 
     async def _async_logged_in(self, info: DeviceInfo) -> ConfigFlowResult:
         """Store the login of an existing entry, or go on with a new device."""
-        await self.async_set_unique_id(info.device_id)
+        # An open flow of the discovery does not stop this one: the user just typed the
+        # code here. Home Assistant closes the other one once the entry exists.
+        await self.async_set_unique_id(info.device_id, raise_on_progress=False)
         if self.source == SOURCE_REAUTH:
             # Another device can have the same local password.
             self._abort_if_unique_id_mismatch(reason="wrong_device")
@@ -335,7 +340,7 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
             raise
         except InvalidAuth:
             return None, {"base": "invalid_password" if local else "invalid_auth"}
-        except (CannotConnect, ApiUnsupported) as err:
+        except (CannotConnect, SessionLost, ApiUnsupported) as err:
             error = next(name for kind, name in LOGIN_ERRORS if isinstance(err, kind))
             return None, {"base": error}
         except Exception:
@@ -511,6 +516,9 @@ class GridyardOptionsFlow(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Offer detection, the profile list, a custom profile, and removal."""
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            # Offline since the start, or waiting for a new login: there is no client.
+            return self.async_abort(reason="not_loaded")
         coordinator = self.config_entry.runtime_data
         try:
             state = await coordinator.client.state()

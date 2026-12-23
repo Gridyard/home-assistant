@@ -55,6 +55,8 @@ gridyard account, and Home Assistant reads the same values locally.
 - **Sensors** for each value the meter profile reads: energy, power, voltage, current and more, per tariff and
   phase. A value the meter does not send is unavailable, for example the power until you
   [unlock the meter with its PIN](#repairs). With older firmware a sensor appears once the meter sends its value.
+  Newer firmware also reads what the meter sends beyond its profile, as far as the OBIS standard defines it; these
+  sensors appear by themselves, some only after you unlock the meter.
 - **Power** in W, positive for import, also for a meter that sends none: from import minus export, or from the sum of
   L1 to L3. It needs every value in one unit, else the sensor is missing or unavailable. Import alone gives no *Power*.
 - **Diagnostic sensors:** *Meter* (state of the meter connection), *Data quality*, *Mode*, *Meter profile*,
@@ -63,8 +65,8 @@ gridyard account, and Home Assistant reads the same values locally.
   *Self-check* says whether power, meter readings and phases fit together, as the device works out itself. A result
   takes from half an hour to some days; it stays unknown with firmware that has no self-check.
 - **Firmware update** entity, see [Firmware updates](#firmware-updates).
-- **Diagnostics download** without host, setup code, local password, meter key, readings or the name of an own meter
-  profile; the device ID is shortened. It contains the Wi-Fi name; the log never does.
+- **Diagnostics download** without host, Wi-Fi name, setup code, local password, meter key, readings or the name of your
+  own meter profile; the device ID is shortened. The log never contains the Wi-Fi name either.
 
 Home Assistant reads the device every 5 seconds. When the meter delivers no usable data, the value sensors become
 unavailable; the diagnostic sensors say why.
@@ -92,15 +94,8 @@ evcc ([documentation](https://docs.evcc.io/en/smarthome/home-assistant), evcc 0.
 | Return Energy Entity | *Energy export* |
 | L1–L3 Current Entity, L1–L3 Voltage Entity (optional) | *Current L1* to *L3*, *Voltage L1* to *L3* |
 
-*Power* is positive for import from the grid and negative for export, as evcc expects of a grid meter. If your meter
-reports only *Power import* and *Power export*, create a template sensor helper in Home Assistant with the unit W and
-the following state, and assign it as *Power Entity*. While a sensor is unavailable, the helper stays unknown
-instead of reporting a wrong value:
-
-```jinja
-{{ (states('sensor.sm_xxxxxx_power_import') | float - states('sensor.sm_xxxxxx_power_export') | float)
-   if has_value('sensor.sm_xxxxxx_power_import') and has_value('sensor.sm_xxxxxx_power_export') else none }}
-```
+*Power* is positive for import from the grid and negative for export, as evcc expects of a grid meter. That also holds
+for a meter that sends only *Power import* and *Power export*: the integration calculates *Power* from both.
 
 ### Usage report
 
@@ -208,10 +203,10 @@ in the options and during setup. The device must have received the meter once, s
 4. Do you feed power into the grid? Then the power must have a minus while you do. If it does not, check the sign as
    described [below](#sign-of-the-power).
 
-- The device stores one own profile. It stays when you choose another meter and is then first in the list. Creating
-  another one replaces it.
+- The device stores one profile of your own. It stays when you choose another meter and is then first in the list.
+  Creating another one replaces it.
 - **Edit your own meter profile** changes its name and values. Everything else stays as it is, also values that the
-  meter does not send at the moment. If the device stores another own profile by then, for example from the app, the
+  meter does not send at the moment. If the profile on the device has changed by then, for example in the app, the
   dialog says so and overwrites nothing.
 - For a profile that reads the direction separately, the edit dialog shows the power without a minus. Keep the power
   selected, or the profile loses the direction.
@@ -270,13 +265,14 @@ same meter: once it is in the firmware, the device recognizes it by itself.
 
 Every 6 hours the integration reads the manifest of the hardware variant the device reports, such as
 `smartmeter-8mb.json`, from the latest release in [Gridyard/firmware](https://github.com/Gridyard/firmware). It offers
-new firmware as an update if the manifest names the same variant. A release without a manifest for the variant offers
-nothing. A device that reports no variant gets no offer and the integration reads nothing for it; it needs a newer
-firmware over USB first. Once the device reports another variant, the integration reads its manifest right away. The integration downloads the image, checks its size and SHA-256, sends it to the
-device and waits until the device confirms the new version after a trial boot, which takes 1 to 10 minutes. If the
-trial boot fails, the device runs the previous version again and Home Assistant says why: a restart during the trial
-boot (also a power cut), too little memory, no connection to the gridyard server, or no reading from the meter. GitHub sees the address of your Home Assistant server.
-Switch the check off in the options of the integration; then no request goes to GitHub.
+new firmware as an update if the manifest names the same variant. As long as there is no release with a manifest for the
+variant, it offers nothing. A device that reports no variant gets no offer and the integration reads nothing for it; it
+needs a newer firmware over USB first. Once the device reports another variant, the integration reads its manifest right
+away. The integration downloads the image, checks its size and SHA-256, sends it to the device and waits until the
+device confirms the new version after a trial boot, which takes 1 to 10 minutes. If the trial boot fails, the device
+runs the previous version again and Home Assistant says why: a restart during the trial boot (also a power cut), too
+little memory, no connection to the gridyard server, or no reading from the meter. GitHub sees the address of your Home
+Assistant server. Switch the check off in the options of the integration; then no request goes to GitHub.
 
 ## Privacy
 
@@ -343,8 +339,7 @@ python3.14 -m venv .venv
 ```
 
 `requirements_test.txt` pins `pytest-homeassistant-custom-component` (and with it the Home Assistant version the
-tests run against), `ruff`, and `gridyard`: from a commit of the library repository as long as the version in
-`manifest.json` is not on PyPI.
+tests run against), `ruff`, and `gridyard` in the version from `manifest.json`, which therefore has to be on PyPI.
 
 ### Lint and test
 

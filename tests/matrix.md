@@ -52,7 +52,7 @@ telegrams, so `open` changes nothing. Each row has a test in `test_issues.py`, n
 | --- | --- | --- |
 | SC1 | `mismatch`, cause `scale`, factor above 1 | power too high, with the factor |
 | SC2 | `mismatch`, cause `scale`, factor below 1 | power too low, with the inverse of the factor |
-| SC3 | `mismatch`, cause `sign` | wrong sign; an own profile has a check for it in the options |
+| SC3 | `mismatch`, cause `sign` | wrong sign; the options have a check for it for a custom profile |
 | SC4 | `mismatch`, cause `swapped` | readings for import and export swapped |
 | SC5 | `mismatch`, cause `unknown`, none, or `scale` without a usable factor | names no cause |
 | SC6 | Any other result, or no `check` (older firmware, no profile) | none |

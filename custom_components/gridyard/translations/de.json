@@ -543,6 +543,7 @@
     },
     "abort": {
       "cannot_connect": "Verbindung fehlgeschlagen",
+      "not_loaded": "Home Assistant hat gerade keine Verbindung zum Gerät und kann die Optionen nicht lesen. Den Grund zeigt die Seite der Integration. Öffne die Optionen erneut, sobald das Gerät verbunden ist.",
       "wrong_device": "Unter dieser Adresse antwortet ein anderes gridyard-Gerät. Home Assistant ändert die Adresse, sobald es das richtige Gerät im Netz findet",
       "remove_unsupported": "Die Firmware des Geräts kann den Zähler noch nicht entfernen. Installiere die neueste Firmware über das Firmware-Update des Geräts und versuch es dann noch einmal.",
       "custom_changed": "Das Gerät speichert inzwischen ein anderes eigenes Profil. Schließe diesen Dialog und öffne ihn erneut",

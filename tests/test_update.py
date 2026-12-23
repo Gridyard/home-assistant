@@ -1,5 +1,6 @@
 """Test the firmware update entity."""
 
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 from unittest.mock import ANY, AsyncMock
@@ -10,6 +11,7 @@ from gridyard import (
     MANIFEST_URL,
     CannotConnect,
     GridyardError,
+    ReleaseNotFound,
     RollbackReason,
     UpdateFailed,
     UpdateFellBack,
@@ -37,6 +39,7 @@ from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 from custom_components.gridyard.const import (
     CONF_UPDATE_CHECK,
     DOMAIN,
+    FIRMWARE_CHECK_INTERVAL,
     MANIFEST_URL_ENV,
     UPDATE_INTERVAL,
 )
@@ -56,7 +59,7 @@ async def fetch_release(websession: object, variant: str, url: str) -> object:
     """Return the release of variant like the library, or raise for a 404."""
     if variant not in RELEASES:
         msg = f"{url}: ClientResponseError: 404, message='Not Found'"
-        raise CannotConnect(msg)
+        raise ReleaseNotFound(msg)
     return RELEASES[variant]
 
 
@@ -139,6 +142,53 @@ async def test_no_offer(
     state = hass.states.get(FIRMWARE)
     assert state.state == STATE_OFF
     assert state.attributes[ATTR_LATEST_VERSION] == "v0.5.0"
+
+
+@pytest.mark.usefixtures("mock_gridyard_client")
+async def test_no_release_yet(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_fetch_release: AsyncMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test a 404 is no error: at most a debug line, and the check goes on."""
+    caplog.set_level(logging.DEBUG)
+    not_found = ReleaseNotFound("ClientResponseError: 404, message='Not Found'")
+    mock_fetch_release.side_effect = not_found
+
+    await setup_integration(hass, mock_config_entry)
+
+    assert hass.states.get(FIRMWARE).state == STATE_OFF
+    lines = [record for record in caplog.records if "irmware" in record.getMessage()]
+    ours = [record for record in lines if record.name.startswith("custom_components")]
+    assert {record.levelno for record in ours} == {logging.DEBUG}
+    assert sum("No firmware release" in record.getMessage() for record in ours) == 1
+    assert "404" not in caplog.text
+
+    mock_fetch_release.side_effect = None
+    freezer.tick(FIRMWARE_CHECK_INTERVAL)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(FIRMWARE).state == STATE_ON
+
+
+@pytest.mark.usefixtures("mock_gridyard_client")
+async def test_manifest_error_is_logged(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_fetch_release: AsyncMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test every other error of the manifest is in the log."""
+    mock_fetch_release.side_effect = CannotConnect("ClientResponseError: 503")
+
+    await setup_integration(hass, mock_config_entry)
+
+    errors = [record for record in caplog.records if record.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "Firmware manifest: ClientResponseError: 503" in errors[0].getMessage()
 
 
 async def test_no_offer_without_variant(
