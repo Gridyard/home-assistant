@@ -721,6 +721,70 @@
     'state': '-142.1',
   })
 # ---
+# name: test_sensors[sensor.sm_6789ab_self_check-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'open',
+        'ok',
+        'mismatch',
+        'not_checkable',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.sm_6789ab_self_check',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Self-check',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.ENUM: 'enum'>,
+    'original_icon': None,
+    'original_name': 'Self-check',
+    'platform': 'gridyard',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'self_check',
+    'unique_id': 'sm-0123456789ab_self_check',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_sensors[sensor.sm_6789ab_self_check-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'SM-6789AB Self-check',
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'open',
+        'ok',
+        'mismatch',
+        'not_checkable',
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.sm_6789ab_self_check',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
 # name: test_sensors[sensor.sm_6789ab_voltage_l1-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([

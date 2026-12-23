@@ -41,23 +41,29 @@ gridyard account, and Home Assistant reads the same values locally.
 1. Home Assistant finds the device on your network and shows it under **Settings → Devices & services**. Select
    **Add**. If it does not appear, add the integration *gridyard* and enter the IP address or host name of the
    device.
-2. Enter the 12-character setup code from the label of the device.
+2. Enter the 12-character setup code from the label of the device. If the device has its own local password, Home
+   Assistant asks for that instead.
 3. If the device has no meter profile yet, let the device detect your meter, or choose it from the list. Detection
    usually takes less than a minute, at most 3 minutes. Encrypted meters also need the 32-character meter key from
    your metering point operator. The device restarts with the profile; Home Assistant waits up to a minute for it.
 
 ## What you get
 
-- **Sensors** for each value the meter profile provides: energy, power, voltage, current and more, per tariff and
-  phase where the meter reports them.
+- **Sensors** for each value the meter profile reads: energy, power, voltage, current and more, per tariff and
+  phase. A value the meter does not send is unavailable, for example the power until you
+  [unlock the meter with its PIN](#repairs). With older firmware a sensor appears once the meter sends its value.
+  Newer firmware also reads what the meter sends beyond its profile, as far as the OBIS standard defines it; these
+  sensors appear by themselves, some only after you unlock the meter.
 - **Power** in W, positive for import, also for a meter that sends none: from import minus export, or from the sum of
   L1 to L3. It needs every value in one unit, else the sensor is missing or unavailable. Import alone gives no *Power*.
 - **Diagnostic sensors:** *Meter* (state of the meter connection), *Data quality*, *Mode*, *Meter profile*,
-  *Wi-Fi network* and *Wi-Fi signal* (disabled by default). *Wi-Fi network* is the name of the Wi-Fi stored on the
-  device, read on setup; it stays unknown without one and with firmware that does not report it.
+  *Wi-Fi network*, and disabled by default *Wi-Fi signal* and *Self-check*. *Wi-Fi network* is the name of the Wi-Fi
+  stored on the device, read on setup; it stays unknown without one and with firmware that does not report it.
+  *Self-check* says whether power, meter readings and phases fit together, as the device works out itself. A result
+  takes from half an hour to some days; it stays unknown with firmware that has no self-check.
 - **Firmware update** entity, see [Firmware updates](#firmware-updates).
-- **Diagnostics download** without host, setup code, meter key or readings; the device ID is shortened. It contains
-  the Wi-Fi name; the log never does.
+- **Diagnostics download** without host, Wi-Fi name, setup code, local password, meter key, readings or the name of your
+  own meter profile; the device ID is shortened. The log never contains the Wi-Fi name either.
 
 Home Assistant reads the device every 5 seconds. When the meter delivers no usable data, the value sensors become
 unavailable; the diagnostic sensors say why.
@@ -85,15 +91,8 @@ evcc ([documentation](https://docs.evcc.io/en/smarthome/home-assistant), evcc 0.
 | Return Energy Entity | *Energy export* |
 | L1–L3 Current Entity, L1–L3 Voltage Entity (optional) | *Current L1* to *L3*, *Voltage L1* to *L3* |
 
-*Power* is positive for import from the grid and negative for export, as evcc expects of a grid meter. If your meter
-reports only *Power import* and *Power export*, create a template sensor helper in Home Assistant with the unit W and
-the following state, and assign it as *Power Entity*. While a sensor is unavailable, the helper stays unknown
-instead of reporting a wrong value:
-
-```jinja
-{{ (states('sensor.sm_xxxxxx_power_import') | float - states('sensor.sm_xxxxxx_power_export') | float)
-   if has_value('sensor.sm_xxxxxx_power_import') and has_value('sensor.sm_xxxxxx_power_export') else none }}
-```
+*Power* is positive for import from the grid and negative for export, as evcc expects of a grid meter. That also holds
+for a meter that sends only *Power import* and *Power export*: the integration calculates *Power* from both.
 
 ### Usage report
 
@@ -174,6 +173,10 @@ Under **Configure** on the integration entry you can:
   If the meter it finds is the one it already reads, nothing changes.
 - **Choose meter and settings:** change the meter profile, set a new meter key and switch the firmware update check
   on or off.
+- **Create your own meter profile**, for a meter that is not in the list, or **edit** the stored one; see
+  [below](#your-own-meter-profile).
+- **Delete your own meter profile**, if the device stores one. If the device reads with it, it stops reading the
+  meter until you choose a meter again.
 - **Remove meter:** the device restarts without profile and stops reading the meter; the meter sensors stay
   unavailable until you choose a meter again. The meter key stays on the device.
 
@@ -183,25 +186,90 @@ supports them; older firmware says so and you can still choose the meter from th
 If the profile changes elsewhere, for example in the gridyard app, the integration reloads within seconds and its
 sensors follow the new meter. While the options dialog of the device is open, it waits until the dialog closes.
 
+### Your own meter profile
+
+If the detection receives your meter but does not find a profile that fits, you can create one without new firmware,
+in the options and during setup. The device must have received the meter once, so run the detection first.
+
+1. If your meter hides its power until you enter a PIN, enter the PIN first and detect the meter again. A profile
+   created without power never reads it, not even after the PIN. The dialog tells you if the power is missing.
+2. Home Assistant shows the values the meter sends, with their reading and code, such as
+   *Power L1: 150 W (1-0:36.7.0)*. Compare them with the display of the meter and choose up to 16. If the data is
+   more than a minute old, the dialog says so and offers to detect the meter again.
+3. Enter a name for the meter. The device stores the profile, restarts and reads with it; each value gets a sensor.
+4. Do you feed power into the grid? Then the power must have a minus while you do. If it does not, check the sign as
+   described [below](#sign-of-the-power).
+
+- The device stores one profile of your own. It stays when you choose another meter and is then first in the list.
+  Creating another one replaces it.
+- **Edit your own meter profile** changes its name and values. Everything else stays as it is, also values that the
+  meter does not send at the moment. If the profile on the device has changed by then, for example in the app, the
+  dialog says so and overwrites nothing.
+- For a profile that reads the direction separately, the edit dialog shows the power without a minus. Keep the power
+  selected, or the profile loses the direction.
+- Only values whose code has a clear meaning (OBIS standard) can be chosen; the form lists the others. If your meter
+  sends none, [report its codes](https://github.com/Gridyard/home-assistant/issues). The page is public, so leave out
+  the readings if you want to keep them private.
+- The device listens at 9600 baud during the detection, so a meter that sends at another speed is not received.
+  Meters with M-Bus or a Kamstrup interface only work with a profile from the list.
+- This needs firmware that supports it; with older firmware the menu entry is missing.
+
+#### Sign of the power
+
+Some SML meters send their power without a sign and the direction separately, as a bit in a status word. Without that
+bit your feed-in counts as consumption. While the device reads with your own meter profile, its options have the entry
+**Check the sign of the power**:
+
+1. Choose *I am drawing power: read* while you draw power from the grid. A large appliance such as a kettle helps.
+2. Choose *I am feeding in: read* while you feed in. Keep the dialog open in between; the order does not matter.
+3. Home Assistant compares both and shows the readings with the sign it found. If both are right, store it. The device
+   restarts, and everything else in the profile stays as it is.
+
+It suggests nothing if the readings do not clearly show the direction, for example because only one phase fed in or the
+power was 0 W. Then read both again. If your meter sends the minus itself, the dialog says so.
+
+#### Suggest your meter for the list
+
+Does your own meter profile work? **Suggest your meter for the list** in the options of the device helps others with the
+same meter: once it is in the firmware, the device recognizes it by itself.
+
+1. Enter manufacturer and model from the type plate, not the meter number.
+2. The dialog shows the whole suggestion: how the device reads the meter, and the codes the meter sends with their unit.
+   It contains no readings, no meter number, no meter key, nothing about your device and not the name of your profile.
+3. Sign in to GitHub and open the link. The form in
+   [Gridyard/firmware](https://github.com/Gridyard/firmware/issues) is filled in; check it and submit it. Home Assistant
+   sends nothing itself. The page is public and shows your GitHub name.
+
 ### Repairs
 
-- **No power reading?** The detected meter sends only its meter readings until it is unlocked with the PIN from your
-  metering point operator. The notice explains the steps and disappears once power arrives or the profile changes.
-- **New meter?** The device has read no valid values for 30 minutes although a signal arrives, or the meter reports
-  another meter number. Let the device detect the new meter in the options. The notice disappears once the device
-  reads valid values again.
+- **No power reading?** The meter sends no power, usually until it is unlocked with the PIN from your metering
+  point operator. The notice appears when a detection finds such a meter, or after 5 minutes without power although
+  the meter profile reads it; the latter needs firmware that lists the values of the profile. It explains the steps
+  and disappears once power arrives or the profile changes.
+- **New meter?** The device has read no valid values for 30 minutes although a signal arrives, the meter reports
+  another meter number, or its reading jumped and it sends no number to tell. Let the device detect the new meter in the
+  options; the notice disappears after that. A notice about missing values also goes once valid ones arrive, one about
+  a jumped reading after 24 hours.
+- **Meter reading jumped:** the reading is far from the previous one, but the meter number is the same. Compare the
+  reading and the power with the display of the meter; if they do not match, choose the right meter in the options. The
+  notice disappears after 24 hours.
+- **Values do not fit together:** the self-check of the device found a contradiction, such as a power ten times too high
+  for the meter reading. The notice names the likely cause. Compare the values with the display of the meter; if they do
+  not match, let the device detect the meter again or edit your own meter profile. The notice disappears once the values
+  fit, when the profile changes, or when the meter no longer sends the values for the check.
 
 ## Firmware updates
 
 Every 6 hours the integration reads the manifest of the hardware variant the device reports, such as
 `smartmeter-8mb.json`, from the latest release in [Gridyard/firmware](https://github.com/Gridyard/firmware). It offers
-new firmware as an update if the manifest names the same variant. A release without a manifest for the variant offers
-nothing. A device that reports no variant gets no offer and the integration reads nothing for it; it needs a newer
-firmware over USB first. Once the device reports another variant, the integration reads its manifest right away. The integration downloads the image, checks its size and SHA-256, sends it to the
-device and waits until the device confirms the new version after a trial boot, which takes 1 to 10 minutes. If the
-trial boot fails, the device runs the previous version again and Home Assistant says why: a restart during the trial
-boot (also a power cut), too little memory, no connection to the gridyard server, or no reading from the meter. GitHub sees the address of your Home Assistant server.
-Switch the check off in the options of the integration; then no request goes to GitHub.
+new firmware as an update if the manifest names the same variant. As long as there is no release with a manifest for the
+variant, it offers nothing. A device that reports no variant gets no offer and the integration reads nothing for it; it
+needs a newer firmware over USB first. Once the device reports another variant, the integration reads its manifest right
+away. The integration downloads the image, checks its size and SHA-256, sends it to the device and waits until the
+device confirms the new version after a trial boot, which takes 1 to 10 minutes. If the trial boot fails, the device
+runs the previous version again and Home Assistant says why: a restart during the trial boot (also a power cut), too
+little memory, no connection to the gridyard server, or no reading from the meter. GitHub sees the address of your Home
+Assistant server. Switch the check off in the options of the integration; then no request goes to GitHub.
 
 ## Privacy
 
@@ -212,13 +280,15 @@ Switch the check off in the options of the integration; then no request goes to 
 
 ## Security
 
-- The integration and the device talk over an encrypted session (ESP-IDF Security 2) that needs the setup code.
-  Without the code, nobody in your network can read or change the device.
+- The integration and the device talk over an encrypted session (ESP-IDF Security 2) that needs the setup code
+  or, if one is set, the local password of the device. Without it, nobody in your network can read or change the device.
 - The setup code on the label is permanent and cannot be changed. Anyone who knows it, for example a flatmate or a
   previous owner, can read the values and change the meter profile from inside your Wi-Fi. Keep the label private.
-  If you give the device away or get it second-hand, factory reset it and put it on a Wi-Fi the previous owner
+- Newer firmware can have its own local password instead; the setup code then no longer opens the local connection.
+  Home Assistant cannot set this password, but asks for it as soon as the device takes nothing else.
+- If you give the device away or get it second-hand, factory reset it and put it on a Wi-Fi the previous owner
   cannot reach.
-- Home Assistant stores the host and the setup code in plain text in its configuration directory
+- Home Assistant stores the host, the setup code and the local password in plain text in its configuration directory
   (`.storage/core.config_entries`), like the credentials of other integrations. Anyone who can read that directory
   can connect to the device in your home network.
 
@@ -229,8 +299,13 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 | Problem | What to do |
 | --- | --- |
 | The device is not found | Discovery uses mDNS, which does not cross VLANs or subnets. Add the integration by hand with the IP address of the device, and give the device a fixed address in your router |
-| *The device rejected the setup code* | Check the code on the label: 12 characters, no I, L, O or U. After a wrong code the device refuses connections for up to 300 seconds, so *Failed to connect* can follow; wait and try again |
+| *Enter only the IP address or host name* | Leave out `http://`, a port such as `:80` and anything after the address |
+| *The device rejected the setup code* | Check the code on the label: 12 characters, no I, L, O or U. Home Assistant asks again for a code that worked before only after five rejections in a row |
+| *The device rejected the local password* | Enter the password that was set on the device, not the code from the label; upper and lower case count. If nobody knows it, factory reset the device: the setup code then works again, and you set up Wi-Fi and meter anew |
+| *Another gridyard device answers at the address of this entry* | The router gave the address to another device. Home Assistant updates the address once it finds the right device; if it does not, give each device a fixed address in your router |
+| *The device takes no login right now* | After a failed login, also of another app, the device refuses every login for up to 5 minutes, even with the right code. Wait, then try again. A device that is already set up needs nothing: Home Assistant keeps trying |
 | *The firmware of the device does not support Home Assistant yet* | Update the firmware of the device |
+| Only the power sensors are unavailable | The meter is probably locked, see *No power reading?* under [Repairs](#repairs) |
 | Sensors become unavailable | Check the diagnostic sensor *Meter*. The local API is off in mode *Cloud* and while the setup window of the device is open |
 
 ### Known limitations
@@ -261,8 +336,7 @@ python3.14 -m venv .venv
 ```
 
 `requirements_test.txt` pins `pytest-homeassistant-custom-component` (and with it the Home Assistant version the
-tests run against), `ruff`, and `gridyard`: from a commit of the library repository as long as the version in
-`manifest.json` is not on PyPI.
+tests run against), `ruff`, and `gridyard` in the version from `manifest.json`, which therefore has to be on PyPI.
 
 ### Lint and test
 

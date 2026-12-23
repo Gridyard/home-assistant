@@ -3,7 +3,7 @@
 from unittest.mock import AsyncMock
 
 import pytest
-from gridyard import CannotConnect, InvalidAuth
+from gridyard import CannotConnect, InvalidAuth, LoginPaused
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -34,7 +34,8 @@ async def test_load_unload_entry(
     ("side_effect", "state"),
     [
         (CannotConnect("refused"), ConfigEntryState.SETUP_RETRY),
-        (InvalidAuth("rejected"), ConfigEntryState.SETUP_ERROR),  # reauth starts
+        (LoginPaused("paused"), ConfigEntryState.SETUP_RETRY),
+        (InvalidAuth("rejected"), ConfigEntryState.SETUP_RETRY),
     ],
 )
 async def test_setup_errors(
@@ -44,7 +45,7 @@ async def test_setup_errors(
     side_effect: Exception,
     state: ConfigEntryState,
 ) -> None:
-    """Test an unreachable device retries and a rejected code stops the entry."""
+    """Test an unreachable device, a paused login and one rejected code retry."""
     mock_gridyard_client.state.side_effect = side_effect
     mock_config_entry.add_to_hass(hass)
 

@@ -15,6 +15,7 @@ from gridyard import (
     DetectStatus,
     FirmwareTooOld,
     GridyardError,
+    LocalPasswordRequired,
     ProfileUnknown,
     Value,
 )
@@ -249,6 +250,32 @@ async def test_catalog_unreachable(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "cannot_connect"
+
+
+@pytest.mark.parametrize(
+    ("error", "state"),
+    [
+        (CannotConnect("refused"), ConfigEntryState.SETUP_RETRY),
+        (LocalPasswordRequired("proto-ver"), ConfigEntryState.SETUP_ERROR),
+    ],
+    ids=["offline", "new-login-needed"],
+)
+async def test_entry_not_loaded(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    error: Exception,
+    state: ConfigEntryState,
+) -> None:
+    """Test the options say why they do not open while the entry is not set up."""
+    mock_gridyard_client.device_info.side_effect = error
+    await setup_integration(hass, mock_config_entry)
+    assert mock_config_entry.state is state
+
+    result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "not_loaded"
 
 
 async def choose(hass: HomeAssistant, flow_id: str, step: str) -> dict:

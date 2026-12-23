@@ -8,12 +8,15 @@ from unittest.mock import AsyncMock, PropertyMock, patch
 import pytest
 from gridyard import (
     Catalog,
+    CustomProfile,
     DetectPhase,
     DetectResult,
     DetectStatus,
     DeviceInfo,
     FirmwareRelease,
     Profile,
+    ProfileValue,
+    ProfileValues,
     State,
 )
 from homeassistant.const import CONF_HOST
@@ -29,6 +32,8 @@ from custom_components.gridyard.const import CONF_SETUP_CODE, DOMAIN
 DEVICE_ID = "sm-0123456789ab"
 HOST = "192.0.2.10"
 SETUP_CODE = "AAAABBBBCCCC"
+# Case, space and hyphen would not survive the normalization of a setup code.
+PHRASE = "Ein-langes Wort 1"
 IMAGE = b"synthetic firmware image"
 # Synthetic release; the address never leaves the test.
 RELEASE = FirmwareRelease(
@@ -50,6 +55,9 @@ CATALOG = Catalog(
     ),
 )
 
+# Custom profile of a device; the user chose the name.
+CUSTOM = CustomProfile("custom-7f4a2e00af0915a5", "Keller")
+
 
 def detect_result(result: DetectResult | None, **changes: Any) -> DetectStatus:
     """Return a detection with result, None while it runs; changes set the rest."""
@@ -62,6 +70,18 @@ def detect_result(result: DetectResult | None, **changes: Any) -> DetectStatus:
         "candidates": (),
     }
     return DetectStatus(**{**fields, **changes})
+
+
+def profile_values(state: State) -> ProfileValues:
+    """Return a profile that reads exactly the values the meter sends in state."""
+    values = () if state.record is None else state.record.values
+    return ProfileValues(
+        profile_id=state.profile_id,
+        values=tuple(
+            ProfileValue(value.quantity, value.tariff, value.phase, required=False)
+            for value in values
+        ),
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -106,6 +126,7 @@ def mock_gridyard_client() -> Generator[AsyncMock]:
         patch("custom_components.gridyard.GridyardClient", new=client_class),
     ):
         client = client_class.return_value
+        client.client_class = client_class
         client.device_info.return_value = DeviceInfo.from_json(
             load_json_object_fixture("device-info.json")
         )
@@ -113,6 +134,12 @@ def mock_gridyard_client() -> Generator[AsyncMock]:
             load_json_object_fixture("state.json")
         )
         client.profiles.return_value = CATALOG
+        client.uses_local_password.return_value = False
+        # Firmware without custom profiles, unless a test sets it.
+        client.supports_custom_profiles.return_value = False
+        client.profile_values.side_effect = lambda: profile_values(
+            client.state.return_value
+        )
         yield client
 
 
@@ -125,6 +152,16 @@ def device_without_profile(mock_gridyard_client: AsyncMock) -> AsyncMock:
     )
     state = State.from_json(load_json_object_fixture("state-without-record.json"))
     mock_gridyard_client.state.return_value = replace(state, profile_id=None)
+    return mock_gridyard_client
+
+
+@pytest.fixture
+def device_with_custom_profile(mock_gridyard_client: AsyncMock) -> AsyncMock:
+    """Return the mock client for a device that reads with its custom profile."""
+    for read in (mock_gridyard_client.device_info, mock_gridyard_client.state):
+        read.return_value = replace(read.return_value, profile_id=CUSTOM.id)
+    mock_gridyard_client.supports_custom_profiles.return_value = True
+    mock_gridyard_client.custom_profile.return_value = CUSTOM
     return mock_gridyard_client
 
 

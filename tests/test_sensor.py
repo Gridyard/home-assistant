@@ -8,7 +8,20 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
-from gridyard import CannotConnect, DeviceInfo, Quality, State, Value
+from gridyard import (
+    CannotConnect,
+    CheckResult,
+    DeviceError,
+    DeviceInfo,
+    FirmwareTooOld,
+    GridyardError,
+    InvalidAuth,
+    Quality,
+    SelfCheck,
+    SessionLost,
+    State,
+    Value,
+)
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
@@ -26,15 +39,17 @@ from syrupy.assertion import SnapshotAssertion
 from custom_components.gridyard.const import DOMAIN, UPDATE_INTERVAL
 
 from . import setup_integration
-from .conftest import DEVICE_ID
+from .conftest import DEVICE_ID, profile_values
 
 ENERGY_IMPORT = "sensor.sm_6789ab_energy_import"
 POWER = "sensor.sm_6789ab_power"
 POWER_L1 = "sensor.sm_6789ab_power_l1"
+POWER_IMPORT = "sensor.sm_6789ab_power_import"
 METER_STATE = "sensor.sm_6789ab_meter"
 QUALITY = "sensor.sm_6789ab_data_quality"
 PROFILE = "sensor.sm_6789ab_meter_profile"
 RSSI = "sensor.sm_6789ab_wi_fi_signal"
+SELF_CHECK = "sensor.sm_6789ab_self_check"
 WIFI = "sensor.sm_6789ab_wi_fi_network"
 
 
@@ -163,6 +178,196 @@ async def test_update_error(
     assert mock_gridyard_client.state.await_count == 3
 
 
+async def test_sensors_before_first_record(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entity_registry: er.EntityRegistry,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test every value of the profile has a sensor before the meter sends any."""
+    state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.profile_values.side_effect = [profile_values(state)]
+    mock_gridyard_client.state.return_value = replace(state, record=None)
+    await setup_integration(hass, mock_config_entry)
+
+    assert len(value_sensors(entity_registry, mock_config_entry)) == 11
+    assert hass.states.get(ENERGY_IMPORT).state == STATE_UNAVAILABLE
+
+    mock_gridyard_client.state.return_value = state
+    await next_update(hass, freezer)
+
+    assert len(value_sensors(entity_registry, mock_config_entry)) == 11
+    assert hass.states.get(ENERGY_IMPORT).state == "12345.6789"
+
+
+async def test_value_not_sent(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test a value the profile reads but the meter does not send is unavailable."""
+    state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.profile_values.side_effect = [profile_values(state)]
+    mock_gridyard_client.state.return_value = with_values(
+        state, ("energy_import", 0, "123456789e-1")
+    )
+    await setup_integration(hass, mock_config_entry)
+
+    assert hass.states.get(ENERGY_IMPORT).state == "12345.6789"
+    assert hass.states.get(POWER).state == STATE_UNAVAILABLE
+    assert hass.states.get(POWER_L1).state == STATE_UNAVAILABLE
+
+
+async def test_sensors_after_firmware_update(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entity_registry: er.EntityRegistry,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test new firmware is asked for the profile again, also after a failed try.
+
+    The sensors of further values appear without a reload.
+    """
+    state = mock_gridyard_client.state.return_value
+    read = profile_values(state)
+    mock_gridyard_client.state.return_value = with_values(
+        state, ("energy_import", 0, "123456789e-1")
+    )
+    mock_gridyard_client.profile_values.side_effect = FirmwareTooOld("profile-values")
+    await setup_integration(hass, mock_config_entry)
+    assert len(value_sensors(entity_registry, mock_config_entry)) == 1
+    await next_update(hass, freezer)
+    assert mock_gridyard_client.profile_values.await_count == 1
+
+    mock_gridyard_client.state.return_value = replace(
+        mock_gridyard_client.state.return_value, firmware="v0.6.0"
+    )
+    mock_gridyard_client.profile_values.side_effect = [CannotConnect("refused"), read]
+    await next_update(hass, freezer)
+    assert hass.states.get(ENERGY_IMPORT).state == STATE_UNAVAILABLE
+
+    await next_update(hass, freezer)
+
+    assert hass.states.get(ENERGY_IMPORT).state == "12345.6789"
+    assert len(value_sensors(entity_registry, mock_config_entry)) == 11
+    assert mock_gridyard_client.profile_values.await_count == 3
+    assert mock_gridyard_client.device_info.await_count == 1
+
+
+async def test_sensors_for_added_values(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entity_registry: er.EntityRegistry,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test values the device adds to the profile get a sensor when they appear.
+
+    The list read on setup lacks them, for example until the meter is unlocked.
+    """
+    state = mock_gridyard_client.state.return_value
+    locked = with_values(state, ("energy_import", 0, "123456789e-1"))
+    mock_gridyard_client.profile_values.side_effect = [profile_values(locked)]
+    mock_gridyard_client.state.return_value = locked
+    await setup_integration(hass, mock_config_entry)
+    assert len(value_sensors(entity_registry, mock_config_entry)) == 1
+
+    mock_gridyard_client.state.return_value = state
+    await next_update(hass, freezer)
+
+    assert len(value_sensors(entity_registry, mock_config_entry)) == 11
+    assert hass.states.get(ENERGY_IMPORT).state == "12345.6789"
+    assert hass.states.get(POWER_L1).state != STATE_UNAVAILABLE
+
+    mock_gridyard_client.state.return_value = locked
+    await next_update(hass, freezer)
+
+    assert hass.states.get(ENERGY_IMPORT).state == "12345.6789"
+    assert hass.states.get(POWER_L1).state == STATE_UNAVAILABLE
+
+
+async def test_record_of_other_profile_adds_no_sensors(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test a record of another profile than the list adds no sensors to it."""
+    state = mock_gridyard_client.state.return_value
+    locked = with_values(state, ("energy_import", 0, "123456789e-1"))
+    mock_gridyard_client.profile_values.side_effect = [profile_values(locked)]
+    mock_gridyard_client.state.return_value = replace(
+        state, record=replace(state.record, profile_id="sml-easymeter-q1a")
+    )
+    await setup_integration(hass, mock_config_entry)
+
+    assert len(value_sensors(entity_registry, mock_config_entry)) == 1
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        CannotConnect("refused"),
+        SessionLost("profile-values: session lost again"),
+        InvalidAuth("rejected"),
+    ],
+)
+async def test_profile_values_error(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    error: Exception,
+) -> None:
+    """Test the setup is tried again when the connection fails at the list."""
+    mock_gridyard_client.profile_values.side_effect = error
+
+    await setup_integration(hass, mock_config_entry)
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        GridyardError("profile-values: unexpected response: KeyError('q')"),
+        DeviceError("profile-values: INTERNAL"),
+    ],
+)
+async def test_broken_profile_values(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+) -> None:
+    """Test a broken list does not stop the readings: sensors follow the records."""
+    mock_gridyard_client.profile_values.side_effect = error
+    await setup_integration(hass, mock_config_entry)
+
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(ENERGY_IMPORT).state == "12345.6789"
+    assert "Cannot read which values the meter profile has" in caplog.text
+
+
+async def test_broken_profile_values_after_update(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test new firmware with a broken list does not stop the readings either."""
+    await setup_integration(hass, mock_config_entry)
+    mock_gridyard_client.profile_values.side_effect = GridyardError("unexpected")
+    state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.state.return_value = replace(state, firmware="v0.6.0")
+    await next_update(hass, freezer)
+
+    assert hass.states.get(ENERGY_IMPORT).state == "12345.6789"
+    assert mock_config_entry.runtime_data.device.firmware == "v0.6.0"
+
+
 async def test_sensors_added_later(
     hass: HomeAssistant,
     freezer: FrozenDateTimeFactory,
@@ -170,7 +375,8 @@ async def test_sensors_added_later(
     mock_config_entry: MockConfigEntry,
     mock_gridyard_client: AsyncMock,
 ) -> None:
-    """Test sensors appear once the device has its first record."""
+    """Test sensors appear with the first record if the firmware has no list."""
+    mock_gridyard_client.profile_values.side_effect = FirmwareTooOld("profile-values")
     state = mock_gridyard_client.state.return_value
     mock_gridyard_client.state.return_value = State.from_json(
         load_json_object_fixture("state-without-record.json")
@@ -200,11 +406,35 @@ async def test_diagnostic_sensors(
     assert hass.states.get("sensor.sm_6789ab_mode").state == "local"
     assert hass.states.get(PROFILE).state == "sml-ebz-dd3"
     assert hass.states.get(WIFI).state == "Heimnetz"
-    assert hass.states.get(RSSI) is None
-    assert (
-        entity_registry.async_get(RSSI).disabled_by
-        is er.RegistryEntryDisabler.INTEGRATION
+    for disabled in (RSSI, SELF_CHECK):
+        assert hass.states.get(disabled) is None
+        assert (
+            entity_registry.async_get(disabled).disabled_by
+            is er.RegistryEntryDisabler.INTEGRATION
+        )
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+@pytest.mark.parametrize("result", [None, *CheckResult])
+async def test_self_check(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    result: CheckResult | None,
+) -> None:
+    """Test each result, unknown without a self-check or with a new result."""
+    check = result and SelfCheck(
+        result=result, tests={}, cause=None, factor=None, direction_bit=None
     )
+    mock_gridyard_client.state.return_value = replace(
+        mock_gridyard_client.state.return_value, check=check
+    )
+
+    await setup_integration(hass, mock_config_entry)
+
+    known = result not in {None, CheckResult.UNKNOWN}
+    expected = result.value if known else STATE_UNKNOWN
+    assert hass.states.get(SELF_CHECK).state == expected
 
 
 async def test_diagnostic_sensors_unknown_states(
@@ -242,6 +472,16 @@ DERIVED_POWER = {
 }
 
 
+@pytest.fixture(params=["profile-list", "older-firmware"])
+def any_firmware(
+    request: pytest.FixtureRequest, mock_gridyard_client: AsyncMock
+) -> None:
+    """Run a test with and without the list of the values the profile reads."""
+    if request.param == "older-firmware":
+        mock_gridyard_client.profile_values.side_effect = FirmwareTooOld("too old")
+
+
+@pytest.mark.usefixtures("any_firmware")
 @pytest.mark.parametrize("case", DERIVED_POWER.values(), ids=DERIVED_POWER.keys())
 async def test_power_derived(
     hass: HomeAssistant,
@@ -284,6 +524,22 @@ async def test_power_missing_phase(
 
     assert hass.states.get(POWER) is None
     assert hass.states.get(POWER_L1).state == "160"
+
+
+async def test_power_import_only(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test import alone gives no power sensor; it would hide feeding in."""
+    state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.state.return_value = with_values(
+        state, ("power_import", 0, "300")
+    )
+    await setup_integration(hass, mock_config_entry)
+
+    assert hass.states.get(POWER) is None
+    assert hass.states.get(POWER_IMPORT).state == "300"
 
 
 @pytest.mark.usefixtures("mock_gridyard_client")
