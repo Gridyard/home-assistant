@@ -205,6 +205,45 @@ async def test_values_form(flow: Options) -> None:
     assert result["description_placeholders"] == {"codes": "- 1-0:1.6.0: 7000 W"}
 
 
+PAST = code("1-0:1.8.0*96", "Wh", "5000")
+
+
+@pytest.mark.parametrize(
+    "codes",
+    [(PAST, *TELEGRAM.codes), (*TELEGRAM.codes, PAST)],
+    ids=["past-first", "past-last"],
+)
+async def test_past_billing_period(
+    flow: Options, client: AsyncMock, codes: tuple[TelegramCode, ...]
+) -> None:
+    """Test the form shows the present meter reading, wherever a past one stands."""
+    client.telegram.return_value = replace(TELEGRAM, codes=codes)
+    await flow.open()
+
+    result = await flow.choose("custom")
+
+    assert choices(result, CONF_VALUES)[0] == {
+        "value": IMPORT,
+        "label": "Energy import: 12345.6789 kWh (1-0:1.8.0)",
+    }
+    others = result["description_placeholders"]["codes"].splitlines()
+    assert sorted(others) == ["- 1-0:1.6.0: 7000 W", "- 1-0:1.8.0*96: 5 kWh"]
+
+
+async def test_only_past_billing_period(flow: Options, client: AsyncMock) -> None:
+    """Test a past meter reading alone is not offered for a new profile."""
+    client.telegram.return_value = replace(TELEGRAM, codes=(PAST, *TELEGRAM.codes[2:]))
+    await flow.open()
+
+    result = await flow.choose("custom")
+
+    assert [choice["value"] for choice in choices(result, CONF_VALUES)] == [
+        POWER,
+        POWER_L1,
+    ]
+    assert "- 1-0:1.8.0*96: 5 kWh" in result["description_placeholders"]["codes"]
+
+
 async def test_store_in_options(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,
@@ -611,6 +650,31 @@ async def test_edit_form(flow: Options, stored: AsyncMock) -> None:
         {"quantity": "energy_import", "required": True, "obis": "1-0:1.8.0"},
         {"quantity": "power", "phase": 1, "obis": "1-0:36.7.0"},
     ]
+
+
+@pytest.mark.parametrize(
+    ("codes", "reading"),
+    [
+        ((PAST, *TELEGRAM.codes), "12345.6789 kWh"),
+        ((*TELEGRAM.codes, PAST), "12345.6789 kWh"),
+        ((PAST, *TELEGRAM.codes[1:]), "5 kWh"),
+    ],
+    ids=["past-first", "past-last", "past-only"],
+)
+async def test_edit_past_billing_period(
+    flow: Options,
+    stored: AsyncMock,
+    codes: tuple[TelegramCode, ...],
+    reading: str,
+) -> None:
+    """Test the form shows what the device reads: the present value if there is one."""
+    stored.telegram.return_value = replace(TELEGRAM, codes=codes)
+    await flow.open()
+
+    result = await flow.choose("custom_edit")
+
+    label = choices(result, CONF_VALUES)[0]["label"]
+    assert label == f"Energy import: {reading} (1-0:1.8.0)"
 
 
 async def test_edit_other_meter(flow: Options, stored: AsyncMock) -> None:
