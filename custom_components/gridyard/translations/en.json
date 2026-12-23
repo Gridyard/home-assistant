@@ -883,7 +883,7 @@
     },
     "new_meter_reading": {
       "title": "New meter at {name}?",
-      "description": "The meter reading at {name} has jumped, and the device cannot tell whether it is still the same meter. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nIf it is still the same meter, compare the meter reading and the power with the display of the meter. If they match, start the detection anyway: this notice disappears after it."
+      "description": "The meter reading at {name} has jumped, and the device cannot tell whether it is still the same meter. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nIf it is still the same meter, compare the meter reading and the power with the display of the meter. This notice disappears after the detection, at the latest after 24 hours."
     },
     "new_meter_silent": {
       "title": "New meter at {name}?",
@@ -891,7 +891,7 @@
     },
     "reading_jumped": {
       "title": "Meter reading at {name} jumped",
-      "description": "The meter reading at {name} is far from the previous one. According to its meter number, the meter is still the same.\n\nCompare the meter reading and the power with the display of the meter. If they do not match, choose the right meter under **Configure**. If they match, you can ignore this notice. It disappears once the device no longer reports the jump."
+      "description": "The meter reading at {name} is far from the previous one. According to its meter number, the meter is still the same.\n\nCompare the meter reading and the power with the display of the meter. If they do not match, choose the right meter under **Configure**. If they match, there is nothing to do. This notice disappears by itself after 24 hours at the latest."
     }
   }
 }

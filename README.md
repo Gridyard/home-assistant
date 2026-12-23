@@ -251,9 +251,11 @@ same meter: once it is in the firmware, the device recognizes it by itself.
   and disappears once power arrives or the profile changes.
 - **New meter?** The device has read no valid values for 30 minutes although a signal arrives, the meter reports
   another meter number, or its reading jumped and it sends no number to tell. Let the device detect the new meter in the
-  options. The notice disappears after that, or once a device without valid values reads them again.
+  options; the notice disappears after that. A notice about missing values also goes once valid ones arrive, one about
+  a jumped reading after 24 hours.
 - **Meter reading jumped:** the reading is far from the previous one, but the meter number is the same. Compare the
-  reading and the power with the display of the meter; if they do not match, choose the right meter in the options.
+  reading and the power with the display of the meter; if they do not match, choose the right meter in the options. The
+  notice disappears after 24 hours.
 
 ## Firmware updates
 
