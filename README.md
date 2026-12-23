@@ -62,8 +62,8 @@ gridyard account, and Home Assistant reads the same values locally.
   *Self-check* says whether power, meter readings and phases fit together, as the device works out itself. A result
   takes from half an hour to some days; it stays unknown with firmware that has no self-check.
 - **Firmware update** entity, see [Firmware updates](#firmware-updates).
-- **Diagnostics download** without host, setup code, local password, meter key, readings or the name of an own meter
-  profile; the device ID is shortened. It contains the Wi-Fi name; the log never does.
+- **Diagnostics download** without host, Wi-Fi name, setup code, local password, meter key, readings or the name of your
+  own meter profile; the device ID is shortened. The log never contains the Wi-Fi name either.
 
 Home Assistant reads the device every 5 seconds. When the meter delivers no usable data, the value sensors become
 unavailable; the diagnostic sensors say why.

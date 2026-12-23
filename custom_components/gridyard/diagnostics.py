@@ -35,8 +35,12 @@ def _model(device: DeviceInfo) -> str | None:
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: GridyardConfigEntry
 ) -> dict[str, Any]:
-    """Return entry, device and state, without secrets, readings and device_id."""
+    """Return entry, device and state, without what identifies the household.
+
+    That is secrets, readings, device_id, the name of the Wi-Fi and of a custom profile.
+    """
     coordinator = entry.runtime_data
+    device = coordinator.device
     firmware = coordinator.firmware
     state = coordinator.data
     record = state.record
@@ -47,9 +51,11 @@ async def async_get_config_entry_diagnostics(
             "options": async_redact_data(entry.options, TO_REDACT),
         },
         "device": {
-            **asdict(coordinator.device),
+            **asdict(device),
             "device_id": _short(state.device_id),
-            "model": _model(coordinator.device),
+            "model": _model(device),
+            # Whether the device stores one helps; the name can hold that of a person.
+            "wifi_ssid": None if device.wifi_ssid is None else REDACTED,
         },
         "state": {
             "device_id": _short(state.device_id),
