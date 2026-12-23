@@ -65,7 +65,8 @@ async def async_get_config_entry_diagnostics(
             "check": None if state.check is None else asdict(state.check),
             "diag": state.diag,
         },
-        # What the profile reads; None if the firmware has no list.
+        # What the profile reads and, as of the setup, what the device adds from the
+        # telegram; None if the firmware has no list.
         "profile_values": None
         if profile_values is None
         else {
@@ -76,6 +77,7 @@ async def async_get_config_entry_diagnostics(
                     "t": value.tariff,
                     "p": value.phase,
                     "required": value.required,
+                    "added": value.added,
                 }
                 for value in profile_values.values
             ],

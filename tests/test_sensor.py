@@ -256,6 +256,56 @@ async def test_sensors_after_firmware_update(
     assert mock_gridyard_client.device_info.await_count == 1
 
 
+async def test_sensors_for_added_values(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entity_registry: er.EntityRegistry,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test values the device adds to the profile get a sensor when they appear.
+
+    The list read on setup lacks them, for example until the meter is unlocked.
+    """
+    state = mock_gridyard_client.state.return_value
+    locked = with_values(state, ("energy_import", 0, "123456789e-1"))
+    mock_gridyard_client.profile_values.side_effect = [profile_values(locked)]
+    mock_gridyard_client.state.return_value = locked
+    await setup_integration(hass, mock_config_entry)
+    assert len(value_sensors(entity_registry, mock_config_entry)) == 1
+
+    mock_gridyard_client.state.return_value = state
+    await next_update(hass, freezer)
+
+    assert len(value_sensors(entity_registry, mock_config_entry)) == 11
+    assert hass.states.get(ENERGY_IMPORT).state == "12345.6789"
+    assert hass.states.get(POWER_L1).state != STATE_UNAVAILABLE
+
+    mock_gridyard_client.state.return_value = locked
+    await next_update(hass, freezer)
+
+    assert hass.states.get(ENERGY_IMPORT).state == "12345.6789"
+    assert hass.states.get(POWER_L1).state == STATE_UNAVAILABLE
+
+
+async def test_record_of_other_profile_adds_no_sensors(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test a record of another profile than the list adds no sensors to it."""
+    state = mock_gridyard_client.state.return_value
+    locked = with_values(state, ("energy_import", 0, "123456789e-1"))
+    mock_gridyard_client.profile_values.side_effect = [profile_values(locked)]
+    mock_gridyard_client.state.return_value = replace(
+        state, record=replace(state.record, profile_id="sml-easymeter-q1a")
+    )
+    await setup_integration(hass, mock_config_entry)
+
+    assert len(value_sensors(entity_registry, mock_config_entry)) == 1
+
+
 @pytest.mark.parametrize(
     "error",
     [

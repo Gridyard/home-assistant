@@ -33,6 +33,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   do not fit together, and a diagnostic sensor with its result, disabled by default.
 - Sensors for the values the meter profile reads, per tariff and phase, also before the meter sends them; diagnostic
   sensors for meter state, data quality, mode, meter profile, Wi-Fi network and Wi-Fi signal.
+- Sensors for values the meter sends beyond its profile, such as voltage, current and frequency, with firmware that
+  reads them. They appear without a reload, also those that the meter sends only once it is unlocked with its PIN.
 - A power sensor for meters that send power only per phase, or import and export apart.
 - Firmware update entity with a check of the releases in Gridyard/firmware, which can be switched off. It reads the
   manifest of the hardware variant the device reports and offers only releases for that variant. An install waits

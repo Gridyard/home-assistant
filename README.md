@@ -52,6 +52,8 @@ gridyard account, and Home Assistant reads the same values locally.
 - **Sensors** for each value the meter profile reads: energy, power, voltage, current and more, per tariff and
   phase. A value the meter does not send is unavailable, for example the power until you
   [unlock the meter with its PIN](#repairs). With older firmware a sensor appears once the meter sends its value.
+  Newer firmware also reads what the meter sends beyond its profile, as far as the OBIS standard defines it; these
+  sensors appear by themselves, some only after you unlock the meter.
 - **Power** in W, positive for import, also for a meter that sends none: from import minus export, or from the sum of
   L1 to L3. It needs every value in one unit, else the sensor is missing or unavailable. Import alone gives no *Power*.
 - **Diagnostic sensors:** *Meter* (state of the meter connection), *Data quality*, *Mode*, *Meter profile*,

@@ -258,9 +258,10 @@ async def async_setup_entry(
 ) -> None:
     """Add the diagnostic sensors and a sensor for every value of the profile.
 
-    Older firmware does not list the values of the profile; then the records show
-    them. The first record may come later, and new firmware may read more values, so
-    every update checks for values without a sensor.
+    The records show further values: all of them with older firmware, which does not
+    list those of the profile, and those that newer firmware adds from the telegram.
+    They may come later, for example once the meter is unlocked with its PIN, so every
+    update checks for values without a sensor.
     """
     coordinator = entry.runtime_data
     async_add_entities(
@@ -273,7 +274,7 @@ async def async_setup_entry(
     def add_new_sensors() -> None:
         new_keys = [
             key
-            for key in _expected_keys(coordinator)
+            for key in dict.fromkeys(_expected_keys(coordinator))
             if key[0] in SENSORS and key not in known
         ]
         known.update(new_keys)
@@ -284,12 +285,18 @@ async def async_setup_entry(
 
 
 def _expected_keys(coordinator: GridyardCoordinator) -> list[ValueKey]:
-    """Return the values that get a sensor: those of the profile, else of the record."""
+    """Return the values that get a sensor: those of the profile and of its record.
+
+    A record of another profile does not count: the entry reloads for that one.
+    """
     profile = coordinator.profile_values
-    if profile is not None:
-        return _profile_keys(profile)
+    keys = [] if profile is None else _profile_keys(profile)
     record = coordinator.data.record
-    return [] if record is None else [_key(value) for value in _values(record)]
+    if record is not None and (
+        profile is None or record.profile_id == profile.profile_id
+    ):
+        keys += [_key(value) for value in _values(record)]
+    return keys
 
 
 def _profile_keys(profile: ProfileValues) -> list[ValueKey]:
