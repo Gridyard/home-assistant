@@ -875,7 +875,23 @@
     },
     "new_meter": {
       "title": "Neuer Zähler an {name}?",
-      "description": "{name} empfängt ein Signal, hat aber seit 30 Minuten keine gültigen Werte gelesen, oder der Zähler meldet eine andere Zählernummer. Wurde dein Zähler getauscht, lass das Gerät den neuen erkennen:\n\n1. Öffne **Einstellungen** > **Geräte & Dienste** > **gridyard**.\n2. Wähle bei {name} **Konfigurieren**.\n3. Wähle **Zähler automatisch erkennen**.\n\nIst der Lesekopf abgefallen, setz ihn wieder auf den Zähler. Dieser Hinweis verschwindet, sobald das Gerät wieder gültige Werte liest."
+      "description": "{name} empfängt ein Signal, hat aber seit 30 Minuten keine gültigen Werte gelesen, oder der Zähler meldet eine andere Zählernummer. Wurde dein Zähler getauscht, lass das Gerät den neuen erkennen:\n\n1. Öffne **Einstellungen** > **Geräte & Dienste** > **gridyard**.\n2. Wähle bei {name} **Konfigurieren**.\n3. Wähle **Zähler automatisch erkennen**.\n\nIst der Lesekopf abgefallen, setz ihn wieder auf den Zähler. Dieser Hinweis verschwindet, sobald das Gerät wieder gültige Werte liest oder den neuen Zähler erkannt hat."
+    },
+    "new_meter_number": {
+      "title": "Neuer Zähler an {name}?",
+      "description": "Der Zähler an {name} meldet eine andere Zählernummer als bisher. Wurde dein Zähler getauscht, lass das Gerät den neuen erkennen:\n\n1. Öffne **Einstellungen** > **Geräte & Dienste** > **gridyard**.\n2. Wähle bei {name} **Konfigurieren**.\n3. Wähle **Zähler automatisch erkennen**.\n\nDieser Hinweis verschwindet nach der Erkennung."
+    },
+    "new_meter_reading": {
+      "title": "Neuer Zähler an {name}?",
+      "description": "Der Zählerstand an {name} ist gesprungen, und das Gerät kann nicht feststellen, ob es noch derselbe Zähler ist. Wurde dein Zähler getauscht, lass das Gerät den neuen erkennen:\n\n1. Öffne **Einstellungen** > **Geräte & Dienste** > **gridyard**.\n2. Wähle bei {name} **Konfigurieren**.\n3. Wähle **Zähler automatisch erkennen**.\n\nIst es noch derselbe Zähler, vergleiche Zählerstand und Leistung mit der Anzeige am Zähler. Passen sie, starte trotzdem die Erkennung: Danach verschwindet dieser Hinweis."
+    },
+    "new_meter_silent": {
+      "title": "Neuer Zähler an {name}?",
+      "description": "{name} empfängt ein Signal, hat aber seit 30 Minuten keine gültigen Werte gelesen. Wurde dein Zähler getauscht, lass das Gerät den neuen erkennen:\n\n1. Öffne **Einstellungen** > **Geräte & Dienste** > **gridyard**.\n2. Wähle bei {name} **Konfigurieren**.\n3. Wähle **Zähler automatisch erkennen**.\n\nIst der Lesekopf abgefallen, setz ihn wieder auf den Zähler. Dieser Hinweis verschwindet, sobald das Gerät wieder gültige Werte liest."
+    },
+    "reading_jumped": {
+      "title": "Zählerstand an {name} gesprungen",
+      "description": "Der Zählerstand an {name} liegt weit weg vom bisherigen. Der Zähler ist laut Zählernummer aber derselbe.\n\nVergleiche Zählerstand und Leistung mit der Anzeige am Zähler. Passen sie nicht, wähle unter **Konfigurieren** den passenden Zähler. Passen sie, kannst du diesen Hinweis ignorieren. Er verschwindet, sobald das Gerät den Sprung nicht mehr meldet."
     }
   }
 }

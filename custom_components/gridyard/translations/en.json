@@ -875,7 +875,23 @@
     },
     "new_meter": {
       "title": "New meter at {name}?",
-      "description": "{name} receives a signal, but has read no valid values for 30 minutes, or the meter reports another meter number. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nIf the reading head came off, put it back on the meter. This notice disappears once the device reads valid values again."
+      "description": "{name} receives a signal, but has read no valid values for 30 minutes, or the meter reports another meter number. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nIf the reading head came off, put it back on the meter. This notice disappears once the device reads valid values again or has detected the new meter."
+    },
+    "new_meter_number": {
+      "title": "New meter at {name}?",
+      "description": "The meter at {name} reports a different meter number than before. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nThis notice disappears after the detection."
+    },
+    "new_meter_reading": {
+      "title": "New meter at {name}?",
+      "description": "The meter reading at {name} has jumped, and the device cannot tell whether it is still the same meter. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nIf it is still the same meter, compare the meter reading and the power with the display of the meter. If they match, start the detection anyway: this notice disappears after it."
+    },
+    "new_meter_silent": {
+      "title": "New meter at {name}?",
+      "description": "{name} receives a signal, but has read no valid values for 30 minutes. If your meter was replaced, let the device detect the new one:\n\n1. Go to **Settings** > **Devices & services** > **gridyard**.\n2. Select **Configure** for {name}.\n3. Choose **Detect meter automatically**.\n\nIf the reading head came off, put it back on the meter. This notice disappears once the device reads valid values again."
+    },
+    "reading_jumped": {
+      "title": "Meter reading at {name} jumped",
+      "description": "The meter reading at {name} is far from the previous one. According to its meter number, the meter is still the same.\n\nCompare the meter reading and the power with the display of the meter. If they do not match, choose the right meter under **Configure**. If they match, you can ignore this notice. It disappears once the device no longer reports the jump."
     }
   }
 }

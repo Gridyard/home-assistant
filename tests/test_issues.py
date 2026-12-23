@@ -1,6 +1,6 @@
-"""Test the repair issues: no power without the PIN, and a suspected new meter.
+"""Test the repair issues: no power without the PIN, and what the device noticed.
 
-The rows NP1 to NP12 are in matrix.md.
+The rows NP1 to NP12 and NM1 to NM9 are in matrix.md.
 """
 
 from collections.abc import Callable
@@ -16,6 +16,7 @@ from gridyard import (
     DetectResult,
     FirmwareTooOld,
     MeterHint,
+    MeterHintReason,
     ProfileValue,
     ProfileValues,
     Quality,
@@ -41,7 +42,6 @@ from . import setup_integration
 from .conftest import DEVICE_ID, detect_result, profile_values
 
 NO_POWER_ISSUE = f"no_power_{DEVICE_ID}"
-NEW_METER_ISSUE = f"new_meter_{DEVICE_ID}"
 POWER_QUANTITIES = {"power", "power_import"}
 
 
@@ -64,6 +64,15 @@ def without_power(state: State) -> State:
 def no_power_issue(hass: HomeAssistant) -> ir.IssueEntry | None:
     """Return the issue about the missing power, if raised."""
     return ir.async_get(hass).async_get_issue(DOMAIN, NO_POWER_ISSUE)
+
+
+def issues(hass: HomeAssistant) -> dict[str, ir.IssueEntry]:
+    """Return the issues of the integration by translation key."""
+    return {
+        issue.translation_key: issue
+        for (domain, _), issue in ir.async_get(hass).issues.items()
+        if domain == DOMAIN
+    }
 
 
 async def detect_reduced_meter(
@@ -154,40 +163,12 @@ async def test_issues_deleted_with_entry(
     )
     await setup_integration(hass, mock_config_entry)
     await detect_reduced_meter(hass, mock_config_entry, locked_meter)
-    registry = ir.async_get(hass)
-    assert registry.async_get_issue(DOMAIN, NEW_METER_ISSUE) is not None
+    assert set(issues(hass)) == {"no_power", "new_meter"}
 
     await hass.config_entries.async_remove(mock_config_entry.entry_id)
     await hass.async_block_till_done()
 
-    assert registry.async_get_issue(DOMAIN, NO_POWER_ISSUE) is None
-    assert registry.async_get_issue(DOMAIN, NEW_METER_ISSUE) is None
-
-
-async def test_new_meter(
-    hass: HomeAssistant,
-    freezer: FrozenDateTimeFactory,
-    mock_config_entry: MockConfigEntry,
-    mock_gridyard_client: AsyncMock,
-) -> None:
-    """Test the new-meter issue follows meter_hint of the device."""
-    state = mock_gridyard_client.state.return_value
-    mock_gridyard_client.state.return_value = replace(
-        state, meter_hint=MeterHint.REPLACED_SUSPECTED
-    )
-    await setup_integration(hass, mock_config_entry)
-    registry = ir.async_get(hass)
-
-    issue = registry.async_get_issue(DOMAIN, NEW_METER_ISSUE)
-    assert issue is not None
-    assert issue.translation_key == "new_meter"
-    assert issue.translation_placeholders == {"name": "SM-6789AB"}
-    assert issue.is_fixable is False
-
-    mock_gridyard_client.state.return_value = state
-    await next_update(hass, freezer)
-
-    assert registry.async_get_issue(DOMAIN, NEW_METER_ISSUE) is None
+    assert issues(hass) == {}
 
 
 EBZ = "sml-ebz-dd3"
@@ -572,17 +553,102 @@ async def test_np12_ignored(
     assert no_power_issue(hass) == ignored
 
 
-@pytest.mark.parametrize("hint", [None, MeterHint.UNKNOWN])
-async def test_no_new_meter(
+SUSPECTED = MeterHint.REPLACED_SUSPECTED
+
+
+@pytest.mark.parametrize(
+    ("hint", "reason", "expected"),
+    [
+        pytest.param(SUSPECTED, None, "new_meter", id="NM1"),
+        pytest.param(SUSPECTED, MeterHintReason.UNKNOWN, "new_meter", id="NM1-unknown"),
+        pytest.param(SUSPECTED, MeterHintReason.SILENT, "new_meter_silent", id="NM2"),
+        pytest.param(SUSPECTED, MeterHintReason.NUMBER, "new_meter_number", id="NM3"),
+        pytest.param(SUSPECTED, MeterHintReason.READING, "new_meter_reading", id="NM4"),
+        pytest.param(None, MeterHintReason.READING, "reading_jumped", id="NM5"),
+        pytest.param(None, None, None, id="NM6"),
+        pytest.param(None, MeterHintReason.UNKNOWN, None, id="NM6-unknown"),
+        pytest.param(None, MeterHintReason.SILENT, None, id="NM6-silent"),
+        pytest.param(None, MeterHintReason.NUMBER, None, id="NM6-number"),
+        pytest.param(MeterHint.UNKNOWN, None, None, id="NM7"),
+        pytest.param(
+            MeterHint.UNKNOWN, MeterHintReason.READING, None, id="NM7-reading"
+        ),
+    ],
+)
+async def test_meter_issue(  # noqa: PLR0913, PLR0917
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+    hint: MeterHint | None,
+    reason: MeterHintReason | None,
+    expected: str | None,
+) -> None:
+    """Test the issue follows hint and reason, and goes once the device drops them."""
+    state = mock_gridyard_client.state.return_value
+    mock_gridyard_client.state.return_value = replace(
+        state, meter_hint=hint, meter_hint_reason=reason
+    )
+    await setup_integration(hass, mock_config_entry)
+
+    raised = issues(hass)
+    assert set(raised) == ({expected} if expected else set())
+    for issue in raised.values():
+        assert issue.translation_placeholders == {"name": "SM-6789AB"}
+        assert issue.is_fixable is False
+
+    mock_gridyard_client.state.return_value = state
+    await next_update(hass, freezer)
+
+    assert issues(hass) == {}
+
+
+async def test_nm8_reason_changes(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_gridyard_client: AsyncMock,
+) -> None:
+    """Test another reason replaces the issue, also one the user ignores."""
+    state = mock_gridyard_client.state.return_value
+    silent = replace(
+        state, meter_hint=SUSPECTED, meter_hint_reason=MeterHintReason.SILENT
+    )
+    mock_gridyard_client.state.return_value = silent
+    await setup_integration(hass, mock_config_entry)
+    issue_id = issues(hass)["new_meter_silent"].issue_id
+    ir.async_ignore_issue(hass, DOMAIN, issue_id, ignore=True)
+    await next_update(hass, freezer)
+    assert issues(hass)["new_meter_silent"].dismissed_version is not None
+
+    mock_gridyard_client.state.return_value = replace(
+        silent, meter_hint_reason=MeterHintReason.NUMBER
+    )
+    await next_update(hass, freezer)
+
+    raised = issues(hass)
+    assert set(raised) == {"new_meter_number"}
+    assert raised["new_meter_number"].dismissed_version is None
+
+
+@pytest.mark.parametrize("reason", [None, *MeterHintReason])
+@pytest.mark.parametrize("hint", [None, SUSPECTED])
+async def test_nm9_deleted_with_entry(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_gridyard_client: AsyncMock,
     hint: MeterHint | None,
+    reason: MeterHintReason | None,
 ) -> None:
-    """Test no issue without a hint or with a hint the integration does not know."""
-    state = mock_gridyard_client.state.return_value
-    mock_gridyard_client.state.return_value = replace(state, meter_hint=hint)
-
+    """Test removing the entry deletes the issue, whatever the reason."""
+    mock_gridyard_client.state.return_value = replace(
+        mock_gridyard_client.state.return_value,
+        meter_hint=hint,
+        meter_hint_reason=reason,
+    )
     await setup_integration(hass, mock_config_entry)
 
-    assert ir.async_get(hass).async_get_issue(DOMAIN, NEW_METER_ISSUE) is None
+    await hass.config_entries.async_remove(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert issues(hass) == {}

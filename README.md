@@ -249,9 +249,11 @@ same meter: once it is in the firmware, the device recognizes it by itself.
   point operator. The notice appears when a detection finds such a meter, or after 5 minutes without power although
   the meter profile reads it; the latter needs firmware that lists the values of the profile. It explains the steps
   and disappears once power arrives or the profile changes.
-- **New meter?** The device has read no valid values for 30 minutes although a signal arrives, or the meter reports
-  another meter number. Let the device detect the new meter in the options. The notice disappears once the device
-  reads valid values again.
+- **New meter?** The device has read no valid values for 30 minutes although a signal arrives, the meter reports
+  another meter number, or its reading jumped and it sends no number to tell. Let the device detect the new meter in the
+  options. The notice disappears after that, or once a device without valid values reads them again.
+- **Meter reading jumped:** the reading is far from the previous one, but the meter number is the same. Compare the
+  reading and the power with the display of the meter; if they do not match, choose the right meter in the options.
 
 ## Firmware updates
 

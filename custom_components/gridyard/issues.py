@@ -1,12 +1,23 @@
-"""Repair issues: no power without the PIN of the meter, and a suspected new meter."""
+"""Repair issues: no power without the PIN, a suspected new meter, a jumped reading."""
 
 from time import monotonic
 
-from gridyard import MeterHint, ProfileValues, Quality, State
+from gridyard import MeterHint, MeterHintReason, ProfileValues, Quality, State
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN, HELP_URL, NO_POWER_AFTER, NO_POWER_MAX_GAP
+
+# Issues about the meter itself, at most one at a time. Each has its own ID, so that
+# ignoring one does not hide the next.
+NEW_METER = "new_meter"
+NEW_METER_REASONS = {
+    MeterHintReason.NUMBER: "new_meter_number",
+    MeterHintReason.READING: "new_meter_reading",
+    MeterHintReason.SILENT: "new_meter_silent",
+}
+READING_JUMPED = "reading_jumped"
+METER_ISSUES = (NEW_METER, *NEW_METER_REASONS.values(), READING_JUMPED)
 
 
 class NoPowerWatch:
@@ -56,10 +67,6 @@ def _no_power_id(device_id: str) -> str:
     return f"no_power_{device_id}"
 
 
-def _new_meter_id(device_id: str) -> str:
-    return f"new_meter_{device_id}"
-
-
 @callback
 def async_create_no_power_issue(
     hass: HomeAssistant, device_id: str, name: str, profile_id: str
@@ -95,7 +102,7 @@ def async_update_issues(
     _update_no_power_issue(hass, device_id, state)
     if lacks_power and state.profile_id is not None:
         async_create_no_power_issue(hass, device_id, name, state.profile_id)
-    _update_new_meter_issue(hass, device_id, name, state)
+    _update_meter_issue(hass, device_id, name, state)
 
 
 def _update_no_power_issue(hass: HomeAssistant, device_id: str, state: State) -> None:
@@ -110,21 +117,35 @@ def _update_no_power_issue(hass: HomeAssistant, device_id: str, state: State) ->
         ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
-def _update_new_meter_issue(
+def _meter_issue(state: State) -> str | None:
+    """Return the issue about the meter itself, None without one.
+
+    A jumped reading without a hint comes from the same meter, as its number shows.
+    """
+    if state.meter_hint is MeterHint.REPLACED_SUSPECTED:
+        return NEW_METER_REASONS.get(state.meter_hint_reason, NEW_METER)
+    if state.meter_hint is None and state.meter_hint_reason is MeterHintReason.READING:
+        return READING_JUMPED
+    return None
+
+
+def _update_meter_issue(
     hass: HomeAssistant, device_id: str, name: str, state: State
 ) -> None:
-    """Show the new-meter issue while the device suspects a new meter."""
-    issue_id = _new_meter_id(device_id)
-    if state.meter_hint is not MeterHint.REPLACED_SUSPECTED:
-        ir.async_delete_issue(hass, DOMAIN, issue_id)
+    """Show what the device noticed about the meter, as long as it reports it."""
+    current = _meter_issue(state)
+    for issue in METER_ISSUES:
+        if issue != current:
+            ir.async_delete_issue(hass, DOMAIN, f"{issue}_{device_id}")
+    if current is None:
         return
     ir.async_create_issue(
         hass,
         DOMAIN,
-        issue_id,
+        f"{current}_{device_id}",
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
-        translation_key="new_meter",
+        translation_key=current,
         translation_placeholders={"name": name},
     )
 
@@ -133,4 +154,5 @@ def _update_new_meter_issue(
 def async_delete_issues(hass: HomeAssistant, device_id: str) -> None:
     """Delete the issues of a device whose entry is removed."""
     ir.async_delete_issue(hass, DOMAIN, _no_power_id(device_id))
-    ir.async_delete_issue(hass, DOMAIN, _new_meter_id(device_id))
+    for issue in METER_ISSUES:
+        ir.async_delete_issue(hass, DOMAIN, f"{issue}_{device_id}")

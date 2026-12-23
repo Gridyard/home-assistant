@@ -224,6 +224,7 @@
       }),
       'firmware': 'v0.5.0',
       'meter_hint': None,
+      'meter_hint_reason': None,
       'mode': 'local',
       'profile_id': 'sml-ebz-dd3',
       'uptime_ms': 86400123,

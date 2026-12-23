@@ -27,7 +27,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Suggest the meter of an own profile for the list of the firmware: a GitHub form filled in without readings, meter
   number or anything about the device, which you check and submit yourself.
 - Repair issues for a meter that sends no power until it is unlocked with its PIN, after a detection or after
-  5 minutes without power, and for a suspected new meter.
+  5 minutes without power, for a suspected new meter with the reason the device gives, and for a meter reading that
+  jumped although the meter is the same.
 - Sensors for the values the meter profile reads, per tariff and phase, also before the meter sends them; diagnostic
   sensors for meter state, data quality, mode, meter profile, Wi-Fi network and Wi-Fi signal.
 - A power sensor for meters that send power only per phase, or import and export apart.

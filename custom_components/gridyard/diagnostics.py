@@ -61,6 +61,7 @@ async def async_get_config_entry_diagnostics(
             "axes": {name: asdict(axis) for name, axis in state.axes.items()},
             "detect": None if state.detect is None else asdict(state.detect),
             "meter_hint": state.meter_hint,
+            "meter_hint_reason": state.meter_hint_reason,
             "diag": state.diag,
         },
         # What the profile reads; None if the firmware has no list.
