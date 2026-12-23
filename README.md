@@ -200,10 +200,10 @@ in the options and during setup. The device must have received the meter once, s
 4. Do you feed power into the grid? Then the power must have a minus while you do. If it does not, check the sign as
    described [below](#sign-of-the-power).
 
-- The device stores one own profile. It stays when you choose another meter and is then first in the list. Creating
-  another one replaces it.
+- The device stores one profile of your own. It stays when you choose another meter and is then first in the list.
+  Creating another one replaces it.
 - **Edit your own meter profile** changes its name and values. Everything else stays as it is, also values that the
-  meter does not send at the moment. If the device stores another own profile by then, for example from the app, the
+  meter does not send at the moment. If the profile on the device has changed by then, for example in the app, the
   dialog says so and overwrites nothing.
 - For a profile that reads the direction separately, the edit dialog shows the power without a minus. Keep the power
   selected, or the profile loses the direction.
@@ -336,8 +336,7 @@ python3.14 -m venv .venv
 ```
 
 `requirements_test.txt` pins `pytest-homeassistant-custom-component` (and with it the Home Assistant version the
-tests run against), `ruff`, and `gridyard`: from a commit of the library repository as long as the version in
-`manifest.json` is not on PyPI.
+tests run against), `ruff`, and `gridyard` in the version from `manifest.json`, which therefore has to be on PyPI.
 
 ### Lint and test
 

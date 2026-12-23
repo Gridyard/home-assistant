@@ -169,7 +169,7 @@
         }
       },
       "custom_values": {
-        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one own profile; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction. Some meters send the direction separately: once the profile is stored, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one profile of your own; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction. Some meters send the direction separately: once the profile is stored, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
         "data": {
           "model": "Name of the meter",
           "values": "Values"
@@ -263,7 +263,7 @@
       "reauth_successful": "The login was updated",
       "wrong_device": "Another gridyard device answers at this address. Home Assistant updates the address once it finds the right device on the network",
       "invalid_discovery_info": "The device announced itself without an ID",
-      "custom_changed": "The device stores another own profile by now. Close this dialog and open it again"
+      "custom_changed": "Your own profile on the device has changed in the meantime. Close this dialog and open it again"
     },
     "progress": {
       "send_settings": "The device restarts with the new settings. This takes up to a minute.",
@@ -393,7 +393,7 @@
         }
       },
       "custom_values": {
-        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one own profile; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction. Some meters send the direction separately: once the profile is stored, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
+        "description": "Choose the values the device should read, 16 at most. Compare them with the display of your meter. The device stores one profile of your own; a new one replaces it.\n\nDo you feed power into the grid? Then the power must have a minus while you do. If it does not, the readings are wrong in this direction. Some meters send the direction separately: once the profile is stored, choose **Check the sign of the power** in the options of the device.\n\nThe meter also sends these codes, which cannot be read this way. If the list ends with …, it sends more than the device can read:\n\n{codes}",
         "data": {
           "model": "Name of the meter",
           "values": "Values"
@@ -537,7 +537,7 @@
       "too_many_values": "The device reads at most 16 values",
       "custom_rejected": "The device does not accept this profile. Choose fewer values and try again",
       "busy": "The device is busy with a firmware update. Try again in a few minutes",
-      "custom_changed": "The device stores another own profile by now. Close this dialog and open it again",
+      "custom_changed": "Your own profile on the device has changed in the meantime. Close this dialog and open it again",
       "sign_rejected": "The device does not accept this direction. Your profile stays as it was",
       "invalid_plate": "Enter only what the type plate says, at most 100 characters and without the meter number; quotation marks and backslashes are not allowed"
     },
@@ -546,7 +546,7 @@
       "not_loaded": "Home Assistant has no connection to the device right now, so it cannot read the options. The integration page shows the reason. Open the options again once the device is connected.",
       "wrong_device": "Another gridyard device answers at this address. Home Assistant updates the address once it finds the right device on the network",
       "remove_unsupported": "The firmware of the device cannot remove the meter yet. Install the newest firmware with the firmware update of the device, then try again.",
-      "custom_changed": "The device stores another own profile by now. Close this dialog and open it again",
+      "custom_changed": "Your own profile on the device has changed in the meantime. Close this dialog and open it again",
       "custom_sign_signed": "Your meter already sends the minus itself. There is nothing to set.",
       "custom_sign_unsupported": "Your meter does not send the direction separately, so there is nothing to set. If the power has no minus while you feed in, your feed-in counts as consumption.",
       "custom_sign_no_power": "Your own meter profile does not read the total power, the value whose sign is checked. If your meter sends it, select it under **Edit your own meter profile** first.",
