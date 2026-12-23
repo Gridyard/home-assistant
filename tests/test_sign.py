@@ -198,12 +198,21 @@ async def test_past_billing_period(
     [
         (telegram(0x1C0104), telegram(0x1C1104)),
         (telegram(0x1), telegram(0x61)),
+        (telegram(0x182), telegram(0x982)),
         (DRAWING, DRAWING),
         (FEEDING, DRAWING),
         (DRAWING, telegram(0x10904, "0")),
         (DRAWING, telegram(0x10904, None)),
     ],
-    ids=["one-line", "two-bits", "same", "mixed-up", "0-watt", "no-power"],
+    ids=[
+        "one-line",
+        "two-bits",
+        "bit-the-device-ignores",
+        "same",
+        "mixed-up",
+        "0-watt",
+        "no-power",
+    ],
 )
 async def test_unclear(
     options: Options, client: AsyncMock, drawing: Telegram, feeding: Telegram
