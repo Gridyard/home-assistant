@@ -3,8 +3,8 @@
 Home Assistant integration for the [gridyard](https://gridyard.de) reader, a reading head for your meter. Home
 Assistant reads the device in your home network, without a gridyard account and without the gridyard cloud.
 
-**Status:** in development, not ready for use. The integration needs device firmware with the local API, which is
-not released yet. The gridyard app and the firmware will add the setup paths below in later releases.
+**Status:** first release. Something does not work? [Open an issue](https://github.com/Gridyard/home-assistant/issues),
+without setup codes, keys or readings.
 
 ## Requirements
 
@@ -16,7 +16,10 @@ not released yet. The gridyard app and the firmware will add the setup paths bel
 
 Install with [HACS](https://www.hacs.xyz/):
 
-1. Add `https://github.com/Gridyard/home-assistant` to HACS as a custom repository of type *Integration*.
+[![Open the repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Gridyard&repository=home-assistant&category=integration)
+
+1. Select the button, or add `https://github.com/Gridyard/home-assistant` to HACS as a custom repository of type
+   *Integration*.
 2. Download *gridyard* in HACS.
 3. Restart Home Assistant.
 
@@ -29,9 +32,9 @@ configuration and restart Home Assistant.
 
 | Way | How | Mode | Available |
 | --- | --- | --- | --- |
-| gridyard app without an account | *Set up without an account (Home Assistant)* on the sign-in screen: scan the label, choose the meter, choose the Wi-Fi | Local | with a later app release |
+| gridyard app without an account | *Without an account, only for Home Assistant* on the sign-in screen: scan the label, choose the meter, choose the Wi-Fi | Local | yes |
 | Home Assistant only | with the WPS button of your router; Home Assistant then finds the device | Local | with a later firmware release |
-| gridyard app with an account | during setup, switch on *Also local for Home Assistant* | Cloud and local | with a later app release |
+| gridyard app with an account | during setup, switch on *Also local for Home Assistant* | Cloud and local | yes |
 
 In mode *Local* the device sends nothing to gridyard. In mode *Cloud and local* it keeps sending readings to your
 gridyard account, and Home Assistant reads the same values locally.
@@ -394,8 +397,10 @@ To talk to a device without Home Assistant, use `gridyard-check` of the
    The integration hides firmware releases whose `min_api` is above `API` of the library.
 2. Raise `version` in `custom_components/gridyard/manifest.json` ([Semantic Versioning](https://semver.org/)).
 3. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [<version>] - <yyyy-mm-dd>` and add a new empty
-   `## [Unreleased]` above it.
+   `## [Unreleased]` above it and update the links at the end.
 4. Pull request from `stage/<task>` to `main`; CI must pass; a maintainer merges.
+5. Create a GitHub release `v<version>` on the merge commit, with the section of `CHANGELOG.md` as its text. HACS offers
+   GitHub releases as versions; a tag alone is not enough. Success: HACS shows the new version after its next update.
 
 The minimum Home Assistant version is in `hacs.json` (`homeassistant`) and under [Requirements](#requirements); the
 lower bounds of the library's dependencies follow the pins of that Home Assistant version. `.github/workflows/` has no

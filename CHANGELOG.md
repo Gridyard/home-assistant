@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-23
+
+First release. It needs Home Assistant 2026.10 or later and a device whose firmware offers the local API.
+
 ### Added
 
 - Setup by host and setup code; Home Assistant checks the code over an encrypted session.
@@ -43,3 +47,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Blueprint *gridyard usage report* for the energy of yesterday, last week or last month as a notification.
 - README: widgets for consumption and costs of today, this week and this month with utility meters, a
   statistics graph and the widgets of the Home Assistant app.
+
+[Unreleased]: https://github.com/Gridyard/home-assistant/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Gridyard/home-assistant/releases/tag/v0.1.0
