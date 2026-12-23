@@ -1,7 +1,6 @@
 # Test data
 
-Examples from the gridyard local API contract, version `api` 1 (planning repository, commit `107fdef`), unchanged.
-Values are synthetic.
+Examples from the gridyard local API contract, version `api` 1 (revision `107fdef`), unchanged. Values are synthetic.
 
 | File | Endpoint |
 | --- | --- |
