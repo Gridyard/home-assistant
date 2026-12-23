@@ -22,6 +22,7 @@ from gridyard import (
     InvalidAuth,
     LocalPasswordRequired,
     LoginPaused,
+    SessionLost,
     SetupCodeRequired,
     local_password_valid,
 )
@@ -118,6 +119,7 @@ def device_title(device_id: str) -> str:
 LOGIN_ERRORS = (
     (LoginPaused, "login_paused"),
     (CannotConnect, "cannot_connect"),
+    (SessionLost, "cannot_connect"),
     (ApiUnsupported, "api_unsupported"),
 )
 
@@ -338,7 +340,7 @@ class GridyardConfigFlow(CustomFlowMixin, DetectFlowMixin, ConfigFlow, domain=DO
             raise
         except InvalidAuth:
             return None, {"base": "invalid_password" if local else "invalid_auth"}
-        except (CannotConnect, ApiUnsupported) as err:
+        except (CannotConnect, SessionLost, ApiUnsupported) as err:
             error = next(name for kind, name in LOGIN_ERRORS if isinstance(err, kind))
             return None, {"base": error}
         except Exception:
