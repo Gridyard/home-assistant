@@ -27,6 +27,7 @@ from gridyard import (
 )
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlowWithReload,
@@ -513,6 +514,9 @@ class GridyardOptionsFlow(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Offer detection, the profile list, a custom profile, and removal."""
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            # Offline since the start, or waiting for a new login: there is no client.
+            return self.async_abort(reason="not_loaded")
         coordinator = self.config_entry.runtime_data
         try:
             state = await coordinator.client.state()

@@ -147,7 +147,12 @@ async def test_user_flow_errors(
 
 @pytest.mark.parametrize("language", ["de", "en"])
 @pytest.mark.parametrize(
-    "key", ["config.error.invalid_host", "options.abort.wrong_device"]
+    "key",
+    [
+        "config.error.invalid_host",
+        "options.abort.wrong_device",
+        "options.abort.not_loaded",
+    ],
 )
 async def test_texts(hass: HomeAssistant, language: str, key: str) -> None:
     """Test errors that Home Assistant would otherwise show by their key."""

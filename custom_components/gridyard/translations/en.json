@@ -543,6 +543,7 @@
     },
     "abort": {
       "cannot_connect": "Failed to connect",
+      "not_loaded": "Home Assistant has no connection to the device right now, so it cannot read the options. The integration page shows the reason. Open the options again once the device is connected.",
       "wrong_device": "Another gridyard device answers at this address. Home Assistant updates the address once it finds the right device on the network",
       "remove_unsupported": "The firmware of the device cannot remove the meter yet. Install the newest firmware with the firmware update of the device, then try again.",
       "custom_changed": "The device stores another own profile by now. Close this dialog and open it again",
