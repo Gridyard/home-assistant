@@ -91,15 +91,8 @@ evcc ([documentation](https://docs.evcc.io/en/smarthome/home-assistant), evcc 0.
 | Return Energy Entity | *Energy export* |
 | L1–L3 Current Entity, L1–L3 Voltage Entity (optional) | *Current L1* to *L3*, *Voltage L1* to *L3* |
 
-*Power* is positive for import from the grid and negative for export, as evcc expects of a grid meter. If your meter
-reports only *Power import* and *Power export*, create a template sensor helper in Home Assistant with the unit W and
-the following state, and assign it as *Power Entity*. While a sensor is unavailable, the helper stays unknown
-instead of reporting a wrong value:
-
-```jinja
-{{ (states('sensor.sm_xxxxxx_power_import') | float - states('sensor.sm_xxxxxx_power_export') | float)
-   if has_value('sensor.sm_xxxxxx_power_import') and has_value('sensor.sm_xxxxxx_power_export') else none }}
-```
+*Power* is positive for import from the grid and negative for export, as evcc expects of a grid meter. That also holds
+for a meter that sends only *Power import* and *Power export*: the integration calculates *Power* from both.
 
 ### Usage report
 
